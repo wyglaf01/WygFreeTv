@@ -66,7 +66,7 @@ final class Menus {
         center.addView(tiles, new LinearLayout.LayoutParams(-1, a.dp(170)));
         TextView xtream = a.homeTile("⚙", "Xtream Codes\nserver + username", tiles, () -> xtreamForm(a, null, null));
         a.homeTile("☰", "M3U link\nplaylist URL", tiles, () -> m3uForm(a, null));
-        a.homeTile("▶", "IPTV-org\nGitHub playlist", tiles, () -> m3uForm(a, null, true));
+        a.homeTile("▶", "IPTV-org\nGitHub playlist", tiles, () -> chooseIptvOrg(a));
         a.homeTile("📡", "HDHomeRun\nantenna TV tuner", tiles, () -> hdhrForm(a, null));
         a.homeTile("↺", "Restore\nfrom a backup", tiles, () -> Backup.restore(a));
         for (int i = 0; i < tiles.getChildCount(); i++) ((TextView) tiles.getChildAt(i)).setTextSize(21);
@@ -94,7 +94,7 @@ final class Menus {
         }
         TextView addX = a.button("+  Add an Xtream Codes login", list, () -> xtreamForm(a, null, null));
         a.button("+  Add an M3U playlist link", list, () -> m3uForm(a, null));
-        a.button("+  Add IPTV-org playlist (GitHub)", list, () -> m3uForm(a, null, true));
+        a.button("+  Add IPTV-org playlist (GitHub)", list, () -> chooseIptvOrg(a));
         (focus == null ? addX : focus).requestFocus();
     }
 
@@ -229,17 +229,28 @@ final class Menus {
         (existing == null ? title : host).requestFocus();
     }
 
-    static void m3uForm(MainActivity a, JSONObject existing) {
-        m3uForm(a, existing, false);
+    private static void chooseIptvOrg(MainActivity a) {
+        new Dialogs.Builder(a).setTitle("IPTV-org playlists")
+                .setItems(new String[]{"Choose countries or languages", "U.S. Free TV", "Worldwide by category"}, (d, which) -> {
+                    if (which == 0) FreeTvPicker.open(a, a.library.isEmpty() ? a::start : a::playlists);
+                    else m3uForm(a, null, which == 1
+                            ? "https://iptv-org.github.io/iptv/countries/us.m3u"
+                            : "https://iptv-org.github.io/iptv/index.category.m3u");
+                }).setNegativeButton("Cancel", null).show();
     }
 
-    private static void m3uForm(MainActivity a, JSONObject existing, boolean iptvOrgPreset) {
+    static void m3uForm(MainActivity a, JSONObject existing) {
+        m3uForm(a, existing, null);
+    }
+
+    private static void m3uForm(MainActivity a, JSONObject existing, String presetUrl) {
+        boolean iptvOrgPreset = presetUrl != null;
         a.mode = "login";
         a.shell(iptvOrgPreset ? "ADD IPTV-ORG PLAYLIST" : existing == null ? "ADD M3U PLAYLIST" : "EDIT PLAYLIST");
         LinearLayout form = column(a);
         form.setPadding(a.dp(80), a.dp(4), a.dp(80), 0);
-        EditText title = a.field(form, "Playlist name (e.g. Free channels)", iptvOrgPreset ? "IPTV-org" : existing == null ? "" : existing.optString("title"));
-        EditText url = a.field(form, "M3U / M3U8 link (http://…)", iptvOrgPreset ? "https://iptv-org.github.io/iptv/index.category.m3u" : existing == null ? "" : existing.optString("url"));
+        EditText title = a.field(form, "Playlist name (e.g. Free channels)", iptvOrgPreset ? (presetUrl.endsWith("/us.m3u") ? "Free TV • United States" : "IPTV-org") : existing == null ? "" : existing.optString("title"));
+        EditText url = a.field(form, "M3U / M3U8 link (http://…)", iptvOrgPreset ? presetUrl : existing == null ? "" : existing.optString("url"));
         url.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         EditText epg = a.field(form, iptvOrgPreset
                 ? "EPG URL (XMLTV, optional)"
@@ -435,6 +446,7 @@ final class Menus {
         boolean m3u = a.library.activeIsM3u();
         JSONObject active = a.library.find(a.library.activeId());
 
+        row(a, list, "IPTV-org playlists", "Choose Free TV by country or language", () -> chooseIptvOrg(a));
         row(a, list, "Manage playlists", (active == null ? "none" : "Watching " + active.optString("title") + "  (" + (a.library.activeIsHdhr() ? "HDHomeRun" : m3u ? "M3U" : "Xtream Codes") + ")") + "  •  press OK to add, edit, refresh or delete playlists", () -> a.playlists());
         java.util.List<JSONObject> tuners = Antenna.tuners(a);
         row(a, list, "HDHomeRun antenna TV", tuners.isEmpty()
