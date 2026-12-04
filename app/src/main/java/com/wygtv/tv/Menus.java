@@ -93,6 +93,7 @@ final class Menus {
         }
         TextView addX = a.button("+  Add an Xtream Codes login", list, () -> xtreamForm(a, null, null));
         a.button("+  Add an M3U playlist link", list, () -> m3uForm(a, null));
+        a.button("+  Add IPTV-org playlist (GitHub)", list, () -> m3uForm(a, null, true));
         (focus == null ? addX : focus).requestFocus();
     }
 
@@ -228,12 +229,16 @@ final class Menus {
     }
 
     static void m3uForm(MainActivity a, JSONObject existing) {
+        m3uForm(a, existing, false);
+    }
+
+    private static void m3uForm(MainActivity a, JSONObject existing, boolean iptvOrgPreset) {
         a.mode = "login";
-        a.shell(existing == null ? "ADD M3U PLAYLIST" : "EDIT PLAYLIST");
+        a.shell(iptvOrgPreset ? "ADD IPTV-ORG PLAYLIST" : existing == null ? "ADD M3U PLAYLIST" : "EDIT PLAYLIST");
         LinearLayout form = column(a);
         form.setPadding(a.dp(80), a.dp(4), a.dp(80), 0);
-        EditText title = a.field(form, "Playlist name (e.g. Free channels)", existing == null ? "" : existing.optString("title"));
-        EditText url = a.field(form, "M3U / M3U8 link (http://…)", existing == null ? "" : existing.optString("url"));
+        EditText title = a.field(form, "Playlist name (e.g. Free channels)", iptvOrgPreset ? "IPTV-org" : existing == null ? "" : existing.optString("title"));
+        EditText url = a.field(form, "M3U / M3U8 link (http://…)", iptvOrgPreset ? "https://iptv-org.github.io/iptv/index.category.m3u" : existing == null ? "" : existing.optString("url"));
         url.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         EditText epg = a.field(form, "TV guide (XMLTV) link, optional: leave empty to use the playlist's own", existing == null ? "" : existing.optString("epg"));
         note(a, form, "M3U playlists give you Live TV, grouped the way the playlist groups them.");
