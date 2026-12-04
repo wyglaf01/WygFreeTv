@@ -35,6 +35,12 @@ jobs:
           unzip -tq dist/wygiptv.apk
           version=$(jq -er '.versionName' dist/version.json)
           [[ "$TAG" == "v$version" ]]
+          release_sha="$build_sha"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            # The publish commit may change workflow metadata only. Tag the current main commit.
+            gh api "repos/$GH_REPO/compare/$build_sha...$GITHUB_SHA" --paginate | jq -es 'all(.[]; all(.files[]?; .filename == ".github/workflows/release.yml"))' >/dev/null
+            release_sha="$GITHUB_SHA"
+          fi
           gh release create "$TAG" dist/wygiptv.apk \
-            --target "$build_sha" --title "WygIPTV $version" \
+            --target "$release_sha" --title "WygIPTV $version" \
             --notes "Android TV APK from [verified build](https://github.com/$GH_REPO/actions/runs/$RUN_ID)."
