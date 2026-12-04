@@ -101,6 +101,9 @@ final class TvGuide {
 
     // ---------------------------------------------------------------- screen
 
+    private int toolbarSourceId;
+    private int firstRowUpId;
+
     void show() {
         a.mode = "guide";
         String single = "";
@@ -127,6 +130,8 @@ final class TvGuide {
         bar.addView(header, new LinearLayout.LayoutParams(0, -1, 1));
         // Pick what the guide lists: Favorites, all channels or one category (Up from the grid reaches it).
         TextView source = a.button("☰  Showing: " + (categoryTitle.isEmpty() ? "All channels" : categoryTitle), bar, a::chooseGuideSource);
+        source.setId(View.generateViewId());
+        toolbarSourceId = source.getId();
         source.setTextSize(15);
         source.setSingleLine(true);
         source.setPadding(a.dp(14), 0, a.dp(14), 0);
@@ -135,6 +140,16 @@ final class TvGuide {
         source.setLayoutParams(sourceLp);
         // Channel search (same screen as Live TV → Search): 3+ letters, every playlist, favorites from the results.
         TextView find = a.button("⌕  Search", bar, a::searchLive);
+        find.setId(View.generateViewId());
+        source.setNextFocusRightId(find.getId());
+        find.setNextFocusLeftId(source.getId());
+        View.OnKeyListener returnToGrid = (view, key, event) -> {
+            if (key != KeyEvent.KEYCODE_DPAD_DOWN || event.getAction() != KeyEvent.ACTION_DOWN) return false;
+            focusCell(focusRow, focusTime);
+            return true;
+        };
+        source.setOnKeyListener(returnToGrid);
+        find.setOnKeyListener(returnToGrid);
         find.setTextSize(15);
         find.setSingleLine(true);
         find.setPadding(a.dp(14), 0, a.dp(14), 0);
@@ -273,7 +288,13 @@ final class TvGuide {
         rowNames.clear();
         int total = channels.length();
         int from = page * PAGE, to = Math.min(total, from + PAGE);
-        if (page > 0) navButton("▲ Previous channels", () -> { page--; focusRow = page * PAGE + PAGE - 1; buildRows(); });
+        firstRowUpId = toolbarSourceId;
+        if (page > 0) {
+            TextView previous = navButton("▲ Previous channels", () -> { page--; focusRow = page * PAGE + PAGE - 1; buildRows(); });
+            previous.setId(View.generateViewId());
+            previous.setNextFocusUpId(toolbarSourceId);
+            firstRowUpId = previous.getId();
+        }
         for (int i = from; i < to; i++) addRow(i);
         if (to < total) navButton("▼ More channels (" + (total - to) + " left)", () -> { page++; focusRow = page * PAGE; buildRows(); });
         if (total == 0) rows.addView(text("No channels in this category.", 18, Theme.TEXT, false), new LinearLayout.LayoutParams(-1, a.dp(60)));
@@ -288,9 +309,10 @@ final class TvGuide {
         if (to > from) rows.post(() -> focusCell(focusRow, focusTime));
     }
 
-    private void navButton(String label, Runnable r) {
+    private TextView navButton(String label, Runnable r) {
         TextView b = a.button(label, rows, r);
         b.setTextSize(16);
+        return b;
     }
 
     private void addRow(int i) {
@@ -303,6 +325,7 @@ final class TvGuide {
         TextView star = text(a.isFavoriteIn(pre, "live", sid) ? "★" : "☆", 20, a.isFavoriteIn(pre, "live", sid) ? Theme.ACCENT : Theme.MUTED, true);
         star.setGravity(Gravity.CENTER);
         star.setFocusable(true);
+        if (i == page * PAGE) star.setNextFocusUpId(firstRowUpId);
         star.setClickable(true);
         star.setContentDescription("Favorite");
         star.setBackground(rowBg(false));
@@ -388,6 +411,7 @@ final class TvGuide {
         v.setFocusable(true);
         v.setClickable(true);
         v.setTag(c);
+        if (row == page * PAGE) v.setNextFocusUpId(firstRowUpId);
         long winEnd = winStart + EpgGrid.WINDOW;
         EpgGrid.Program p = c.program;
         String title = p == null ? (loading ? "Loading guide…" : "No guide information")
