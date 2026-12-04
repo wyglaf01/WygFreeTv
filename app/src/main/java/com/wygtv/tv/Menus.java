@@ -240,8 +240,13 @@ final class Menus {
         EditText title = a.field(form, "Playlist name (e.g. Free channels)", iptvOrgPreset ? "IPTV-org" : existing == null ? "" : existing.optString("title"));
         EditText url = a.field(form, "M3U / M3U8 link (http://…)", iptvOrgPreset ? "https://iptv-org.github.io/iptv/index.category.m3u" : existing == null ? "" : existing.optString("url"));
         url.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        EditText epg = a.field(form, "TV guide (XMLTV) link, optional: leave empty to use the playlist's own", existing == null ? "" : existing.optString("epg"));
-        note(a, form, "M3U playlists give you Live TV, grouped the way the playlist groups them.");
+        EditText epg = a.field(form, iptvOrgPreset
+                ? "EPG URL (XMLTV, optional)"
+                : "TV guide (XMLTV) link, optional: leave empty to use the playlist's own",
+                existing == null ? "" : existing.optString("epg"));
+        note(a, form, iptvOrgPreset
+                ? "For programme listings, enter an XMLTV guide URL with channel IDs that match this playlist."
+                : "M3U playlists give you Live TV, grouped the way the playlist groups them.");
         a.button("Save & load", form, () -> {
             String link = url.getText().toString().trim();
             if (!(link.startsWith("http://") || link.startsWith("https://"))) { alert(a, "Enter a link that starts with http:// or https://."); return; }
