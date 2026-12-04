@@ -57,7 +57,7 @@ final class Menus {
         heading.setTypeface(null, Typeface.BOLD);
         heading.setGravity(Gravity.CENTER);
         center.addView(heading, new LinearLayout.LayoutParams(-1, a.dp(56)));
-        TextView hint = a.label("Pick how your provider gave you access, or restore a WygTV backup. You can add more playlists later from the menu.", 16);
+        TextView hint = a.label("Connect a provider, add the IPTV-org playlist, or restore a backup. You can add more playlists later.", 16);
         hint.setTextColor(Theme.MUTED);
         hint.setGravity(Gravity.CENTER);
         center.addView(hint, new LinearLayout.LayoutParams(-1, a.dp(40)));
@@ -66,6 +66,7 @@ final class Menus {
         center.addView(tiles, new LinearLayout.LayoutParams(-1, a.dp(170)));
         TextView xtream = a.homeTile("⚙", "Xtream Codes\nserver + username", tiles, () -> xtreamForm(a, null, null));
         a.homeTile("☰", "M3U link\nplaylist URL", tiles, () -> m3uForm(a, null));
+        a.homeTile("▶", "IPTV-org\nGitHub playlist", tiles, () -> m3uForm(a, null, true));
         a.homeTile("📡", "HDHomeRun\nantenna TV tuner", tiles, () -> hdhrForm(a, null));
         a.homeTile("↺", "Restore\nfrom a backup", tiles, () -> Backup.restore(a));
         for (int i = 0; i < tiles.getChildCount(); i++) ((TextView) tiles.getChildAt(i)).setTextSize(21);
