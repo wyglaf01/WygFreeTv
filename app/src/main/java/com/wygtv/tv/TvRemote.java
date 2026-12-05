@@ -486,6 +486,11 @@ final class TvRemote {
                 return !a.mode.equals("guide") && jumpFocus(LIST_JUMP);
             case KeyEvent.KEYCODE_DPAD_UP:
             case KeyEvent.KEYCODE_DPAD_DOWN:
+                if (a.mode.equals("live") || a.mode.equals("vod") || a.mode.equals("series")) {
+                    View focused = a.getCurrentFocus();
+                    if (FocusWrap.moveWithinPane(a.side, focused, key)
+                            || FocusWrap.moveWithinPane(a.detail, focused, key)) return true;
+                }
                 // Down on the last item goes back to the top, Up on the first goes to the bottom.
                 return !a.mode.equals("guide") && FocusWrap.screenKey(a.getWindow().getDecorView(), a.getCurrentFocus(), e);
             case KeyEvent.KEYCODE_MOVE_HOME:

@@ -47,6 +47,14 @@ final class FocusWrap {
         return true;
     }
 
+    static boolean moveWithinPane(ViewGroup pane, View focused, int key) {
+        if (pane == null || focused == null || !isInside(focused, pane)) return false;
+        int direction = key == KeyEvent.KEYCODE_DPAD_UP ? View.FOCUS_UP : View.FOCUS_DOWN;
+        View next = FocusFinder.getInstance().findNextFocus(pane, focused, direction);
+        if (next != null && isInside(next, pane)) next.requestFocus(direction);
+        return true;
+    }
+
     /** Pop-up lists (pickers, item menus): wrap the list, still letting Down reach the dialog's buttons first. */
     static boolean dialogKey(Dialog d, ListView lv, KeyEvent e) {
         int key = e.getKeyCode();

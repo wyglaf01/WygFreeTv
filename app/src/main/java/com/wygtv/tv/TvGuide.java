@@ -103,6 +103,7 @@ final class TvGuide {
 
     private int toolbarSourceId;
     private int firstRowUpId;
+    private View moreChannels;
 
     void show() {
         a.mode = "guide";
@@ -296,7 +297,8 @@ final class TvGuide {
             firstRowUpId = previous.getId();
         }
         for (int i = from; i < to; i++) addRow(i);
-        if (to < total) navButton("▼ More channels (" + (total - to) + " left)", () -> { page++; focusRow = page * PAGE; buildRows(); });
+        moreChannels = null;
+        if (to < total) moreChannels = navButton("▼ More channels (" + (total - to) + " left)", () -> { page++; focusRow = page * PAGE; buildRows(); });
         if (total == 0) rows.addView(text("No channels in this category.", 18, Theme.TEXT, false), new LinearLayout.LayoutParams(-1, a.dp(60)));
         rebuilding = false;
         drawTimeHeader();
@@ -438,6 +440,15 @@ final class TvGuide {
         v.setOnClickListener(view -> playFullScreen(row));
         v.setOnKeyListener((view, key, e) -> {
             if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
+            if (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN) {
+                int next = row + (key == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1);
+                if (rowCells.get(next) != null) focusCell(next, focusTime);
+                else if (next < page * PAGE) {
+                    View top = a.findViewById(firstRowUpId);
+                    if (top != null) top.requestFocus();
+                } else if (moreChannels != null) moreChannels.requestFocus();
+                return true;
+            }
             if (key == KeyEvent.KEYCODE_DPAD_RIGHT && last) {
                 if (winStart + EpgGrid.WINDOW < EpgGrid.windowStart(now()) + HORIZON) shiftWindow(row, 2 * EpgGrid.SLOT, c.end);
                 return true;
