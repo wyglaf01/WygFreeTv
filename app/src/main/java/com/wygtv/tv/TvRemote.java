@@ -39,6 +39,8 @@ final class TvRemote {
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     // What the player is showing.
+    private PlayerBar bar;
+    PlayerView currentView() { return view; }
     private PlayerView view;
     private String type = "", id = "", title = "", ext = "";
     private JSONArray zapList;
@@ -90,6 +92,9 @@ final class TvRemote {
         frame.setBackgroundColor(0xff000000);
         frame.addView(playerView, new FrameLayout.LayoutParams(-1, -1));
         buildBanner(frame);
+        bar = new PlayerBar(a, frame, isLive(), this::barOptions);
+        playerView.setControllerAutoShow(false);
+        playerView.setOnClickListener(v -> showPlayerBar());
         numberBox = text("", 44, Theme.ACCENT, true);
         numberBox.setGravity(Gravity.CENTER);
         numberBox.setBackground(panel());
@@ -182,6 +187,7 @@ final class TvRemote {
 
     private boolean playerKey(KeyEvent e, int key) {
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
+        if (bar != null && bar.showing() && bar.key(e)) return true;
         boolean controls = view.isControllerFullyVisible();
         int digit = RemoteKeys.digit(key);
         if (isLive() && digit >= 0) { if (down) typeDigit(digit); return true; }
@@ -192,8 +198,11 @@ final class TvRemote {
             case KeyEvent.KEYCODE_CHANNEL_DOWN:
                 if (down && isLive()) zap(-1);
                 return isLive();
-            case KeyEvent.KEYCODE_DPAD_UP:
             case KeyEvent.KEYCODE_DPAD_DOWN:
+                if (controls) return false;
+                if (!down) showPlayerBar();
+                return true;
+            case KeyEvent.KEYCODE_DPAD_UP:
                 if (!isLive() || controls) return false;
                 if (down) zap(key == KeyEvent.KEYCODE_DPAD_UP ? 1 : -1);
                 return true;
@@ -202,11 +211,7 @@ final class TvRemote {
             case KeyEvent.KEYCODE_NUMPAD_ENTER:
                 if (controls) return false;
                 if (!typed.isEmpty()) { if (down) { ui.removeCallbacks(commitNumber); commitNumber(); } return true; }
-                if (!isLive()) return false; // movies and episodes: OK shows the playback controls
-                if (down && e.getRepeatCount() == 0) {
-                    if (banner.getVisibility() == View.VISIBLE) { banner.setVisibility(View.GONE); view.showController(); }
-                    else showBanner();
-                }
+                if (!down) showPlayerBar();
                 return true;
             case KeyEvent.KEYCODE_INFO:
                 if (down) { if (banner.getVisibility() == View.VISIBLE) hideBanner.run(); else showBanner(); }
@@ -258,6 +263,7 @@ final class TvRemote {
     /** Back in the player: first close the number entry or the playback controls, and only then leave. */
     boolean onBack() {
         if (!a.mode.equals("player") || view == null) return false;
+        if (bar != null && bar.showing()) { bar.hide(); return true; }
         if (!typed.isEmpty()) { ui.removeCallbacks(commitNumber); typed = ""; numberBox.setVisibility(View.GONE); return true; }
         if (view.isControllerFullyVisible()) { view.hideController(); return true; }
         return false;
@@ -268,6 +274,8 @@ final class TvRemote {
         ui.removeCallbacksAndMessages(null);
         a.resumeStreamId = id;
         if (a.tvGuide != null && isLive()) a.tvGuide.focusStream(id);
+        if (bar != null) bar.hide();
+        bar = null;
         view = null;
         banner = null;
     }
@@ -412,6 +420,43 @@ final class TvRemote {
     }
 
     // ---------------------------------------------------------------- player menu and guide
+
+    private void showPlayerBar() {
+        if (bar == null) return;
+        view.hideController();
+        hideBanner.run();
+        bar.show(title);
+    }
+
+    private java.util.List<PlayerBar.Option> barOptions() {
+        final int LT = PlayerBar.LEFT, MID = PlayerBar.CENTER, RT = PlayerBar.RIGHT;
+        java.util.List<PlayerBar.Option> o = new java.util.ArrayList<>();
+        boolean playing = a.player != null && a.player.isPlaying();
+        PlayerBar.Option play = new PlayerBar.Option(MID, playing ? R.drawable.pb_pause : R.drawable.pb_play, playing ? "Pause" : "Play", null, () -> {
+            if (a.player == null) return;
+            if (a.player.isPlaying()) a.player.pause(); else a.player.play();
+        }).primary();
+        if (isLive()) {
+            boolean fav = a.isFavorite("live", id);
+            o.add(new PlayerBar.Option(LT, R.drawable.pb_channels, "Channels", null, bar.closing(this::channelList)));
+            o.add(new PlayerBar.Option(LT, R.drawable.pb_guide, "Guide", null, bar.closing(this::openGuideFromPlayer)));
+            o.add(new PlayerBar.Option(LT, fav ? R.drawable.pb_star : R.drawable.pb_star_border, "Favorite", fav ? "On" : "Off",
+                    () -> toast(a.toggleFavorite("live", id, title, ext) ? "Added to Favorites" : "Removed from Favorites")));
+            o.add(new PlayerBar.Option(LT, R.drawable.pb_more, "Options", null, bar.closing(this::playerMenu)));
+            o.add(play);
+        } else {
+            o.add(new PlayerBar.Option(LT, R.drawable.pb_replay, "Start over", null, () -> { if (a.player != null) a.player.seekTo(0); }));
+            o.add(new PlayerBar.Option(MID, R.drawable.pb_rewind, "−10 s", null, () -> seek(-SEEK_SHORT_MS)));
+            o.add(play);
+            o.add(new PlayerBar.Option(MID, R.drawable.pb_forward, "+10 s", null, () -> seek(SEEK_SHORT_MS)));
+        }
+        int audio = PlayerBar.audioCount(a);
+        o.add(new PlayerBar.Option(RT, R.drawable.pb_subtitles, "Subtitles", a.subs != null && a.subs.on() ? "On" : "Off", bar.closing(() -> { if (a.subs != null) a.subs.choose(); })));
+        if (audio > 1) o.add(new PlayerBar.Option(RT, R.drawable.pb_audio, "Audio", audio + " tracks", bar.closing(() -> PlayerBar.chooseAudio(a))));
+        o.add(new PlayerBar.Option(RT, R.drawable.pb_picture, "Picture", PlayerBar.fitLabel(a), () -> PlayerBar.applyFit(a, 1)));
+        o.add(new PlayerBar.Option(RT, R.drawable.pb_exit, "Exit", null, bar.closing(a::onBackPressed)));
+        return o;
+    }
 
     private void playerMenu() {
         ui.removeCallbacks(hideBanner);
