@@ -45,7 +45,8 @@ jobs:
             echo "$WYGTV_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/wygtv-release.jks"
             echo "WYGTV_KEYSTORE=$RUNNER_TEMP/wygtv-release.jks" >> "$GITHUB_ENV"
           else
-            echo "::warning::WYGTV_KEYSTORE_B64 secret not set; signing with a temporary debug key."
+            echo "::error::WygIPTV release signing key is missing."
+            exit 1
           fi
 
       - name: Check and build debug APK
@@ -59,6 +60,8 @@ jobs:
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/debug/*.apk dist/wygiptv.apk
+          signer=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs dist/wygiptv.apk)
+          grep -Fxq 'Signer #1 certificate SHA-256 digest: dbec086903c48caec622ad03533993d1465501ca85a665fcd0f85f381ed6b705' <<< "$signer"
           # WygTV's in-app updater reads this to know whether a newer build exists.
           echo "{\"versionCode\": ${GITHUB_RUN_NUMBER}, \"versionName\": \"1.0.146-${GITHUB_RUN_NUMBER}\"}" > dist/version.json
           cat dist/version.json
