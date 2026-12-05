@@ -514,6 +514,7 @@ final class TvRemote {
     // ---------------------------------------------------------------- list screens
 
     private boolean listKey(KeyEvent e, int key) {
+        if (a.mode.equals("settings") && key == KeyEvent.KEYCODE_DPAD_LEFT) return e.getRepeatCount() > 0 || Menus.settingsBack(a);
         if (a.mode.equals("login") && a.getCurrentFocus() instanceof android.widget.EditText) return false;
         switch (key) {
             case KeyEvent.KEYCODE_GUIDE:
