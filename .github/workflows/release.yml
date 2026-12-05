@@ -22,8 +22,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      RUN_ID: ${{ inputs.run_id || '47333700740' }}
-      TAG: ${{ inputs.tag || 'v1.0.146-12' }}
+      RUN_ID: ${{ inputs.run_id || '47484838896' }}
+      TAG: ${{ inputs.tag || 'v1.0.146-19' }}
     steps:
       - name: Verify build and publish APK
         run: |
