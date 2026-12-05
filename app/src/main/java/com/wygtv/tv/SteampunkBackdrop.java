@@ -13,6 +13,7 @@ public final class SteampunkBackdrop extends Drawable {
  private final boolean homeScrim;
 
  public SteampunkBackdrop(Resources res,int drawableId,boolean homeScrim){
+  if ("planet".equals(Theme.key)) drawableId = R.drawable.planet_horizon;
   Bitmap cached=CACHE.get(drawableId);
   if(cached==null){cached=BitmapFactory.decodeResource(res,drawableId);CACHE.put(drawableId,cached);}
   art=cached;this.homeScrim=homeScrim;
@@ -26,7 +27,7 @@ public final class SteampunkBackdrop extends Drawable {
    float left=b.left+(w-dw)/2f,top=b.top+(h-dh)/2f;
    paint.setShader(null);c.drawBitmap(art,null,new RectF(left,top,left+dw,top+dh),paint);
   }
-  if(!Theme.steampunk()){
+  if(!Theme.steampunk() && !"planet".equals(Theme.key)){
    // Other themes wash the artwork in their own colour so it reads as texture.
    paint.setShader(new LinearGradient(0,b.top,0,b.bottom,new int[]{Theme.alpha(Theme.PANEL,0xC8),Theme.alpha(Theme.BG,0xE0)},null,Shader.TileMode.CLAMP));c.drawRect(b,paint);paint.setShader(null);
   }
