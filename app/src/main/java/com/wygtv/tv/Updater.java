@@ -22,7 +22,7 @@ import java.net.URL;
 
 /** In-app updates are available when a device-accessible release URL is configured. */
 final class Updater {
-    static final String RELEASE = "";
+    static final String RELEASE = "https://wygiptv-guide.inwardgrebe17.chatgpt.site/";
     static final String PREF_AUTO = "update_check_startup";
 
     private Updater() { }
@@ -44,10 +44,6 @@ final class Updater {
 
     /** Looks for a newer WygIPTV. When {@code manual}, also says so when it is already up to date or the check fails. */
     static void check(MainActivity a, boolean manual) {
-        if (RELEASE.isEmpty()) {
-            if (manual) Menus.alert(a, "Download new builds from WygIPTV’s GitHub Actions page.");
-            return;
-        }
         if (manual) Toast.makeText(a, "Checking for a WygIPTV update…", Toast.LENGTH_SHORT).show();
         new Thread(() -> {
             JSONObject info = null;
@@ -58,16 +54,21 @@ final class Updater {
                 if (latest == null) { if (manual) Menus.alert(a, "Couldn't reach the WygIPTV update page. Check the internet connection and try again."); return; }
                 int code = latest.optInt("versionCode", -1), mine = installedCode(a);
                 String name = latest.optString("versionName", String.valueOf(code));
+                String hash = latest.optString("sha256", "");
+                if (code < 1 || !hash.matches("[a-f0-9]{64}")) {
+                    if (manual) Menus.alert(a, "The release information is incomplete. Try again later.");
+                    return;
+                }
                 if (!isNewer(code, mine)) { if (manual) Toast.makeText(a, "WygIPTV " + installedName(a) + " is the latest version.", Toast.LENGTH_LONG).show(); return; }
                 new Dialogs.Builder(a).setTitle("WygIPTV update available")
                         .setMessage("Version " + name + " is ready (you have " + installedName(a) + ").\n\nIt installs over this one, and your playlists, favourites and settings are kept.")
-                        .setPositiveButton("Update now", (d, w) -> download(a, name, code))
+                        .setPositiveButton("Update now", (d, w) -> download(a, name, code, hash))
                         .setNegativeButton("Later", null).show();
             });
         }).start();
     }
 
-    private static void download(MainActivity a, String name, int code) {
+    private static void download(MainActivity a, String name, int code, String hash) {
         // Already downloaded (e.g. the person went to allow installs first): go straight to installing.
         if (ApkProvider.file(a).exists() && a.prefs.getInt("update_downloaded", -1) == code) { install(a); return; }
         a.prefs.edit().remove("update_downloaded").apply();
@@ -77,13 +78,15 @@ final class Updater {
             String error = null;
             try {
                 apk.getParentFile().mkdirs();
-                HttpURLConnection c = open(RELEASE + "wygiptv.apk");
+                java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+                HttpURLConnection c = open(RELEASE + "wygiptv.apk?v=" + code);
                 int total = c.getContentLength();
                 try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(apk)) {
                     byte[] buf = new byte[64 * 1024];
                     long done = 0, shown = 0;
                     for (int n; (n = in.read(buf)) > 0; ) {
                         out.write(buf, 0, n);
+                        digest.update(buf, 0, n);
                         done += n;
                         if (done - shown > 256 * 1024) {
                             shown = done;
@@ -92,7 +95,9 @@ final class Updater {
                         }
                     }
                 } finally { c.disconnect(); }
-                if (total > 0 && apk.length() != total) error = "The download stopped early. Try again.";
+                String actual = String.format(java.util.Locale.ROOT, "%064x", new java.math.BigInteger(1, digest.digest()));
+                if (!hash.equals(actual)) error = "The download does not match the current release. Check for updates again.";
+                else if (total > 0 && apk.length() != total) error = "The download stopped early. Try again.";
             } catch (Exception e) { error = "The download failed: " + e.getMessage(); }
             final String failed = error;
             a.runOnUiThread(() -> {
