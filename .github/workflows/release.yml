@@ -22,8 +22,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      RUN_ID: ${{ inputs.run_id || '47484838896' }}
-      TAG: ${{ inputs.tag || 'v1.0.146-19' }}
+      RUN_ID: ${{ inputs.run_id || '47486091768' }}
+      TAG: ${{ inputs.tag || 'v1.0.146-25' }}
     steps:
       - name: Verify build and publish APK
         run: |
@@ -33,6 +33,8 @@ jobs:
           build_sha=$(jq -er 'select(.conclusion == "success" and .head_branch == "main" and .path == ".github/workflows/build.yml") | .head_sha' <<< "$run")
           gh run download "$RUN_ID" --name wygiptv --dir dist
           unzip -tq dist/wygiptv.apk
+          signer=$(keytool -printcert -jarfile dist/wygiptv.apk)
+          grep -Fq 'SHA256: DB:EC:08:69:03:C4:8C:AE:C6:22:AD:03:53:39:93:D1:46:55:01:CA:85:A6:65:FC:D0:F8:5F:38:1E:D6:B7:05' <<< "$signer"
           version=$(jq -er '.versionName' dist/version.json)
           [[ "$TAG" == "v$version" ]]
           release_sha="$build_sha"
