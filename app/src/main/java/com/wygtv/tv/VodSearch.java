@@ -61,9 +61,13 @@ final class VodSearch {
             String q = field.getText().toString();
             QUERIES.put(key, q);
             results.removeAllViews();
-            if (index == null || !indexKey.equals(key)) { note(a, results, "Loading the list…"); return; }
             String qk = XtreamProtocol.searchKey(q);
-            if (qk.length() < 2) { note(a, results, "Type at least 2 letters. " + index.length() + (type.equals("series") ? " series" : " movies") + " to search."); return; }
+            if (qk.length() < 3) {
+                a.items = new JSONArray();
+                note(a, results, "Type at least 3 characters to search.");
+                return;
+            }
+            if (index == null || !indexKey.equals(key)) { note(a, results, "Loading the list…"); return; }
             JSONArray hits = XtreamProtocol.filter(index, keys, qk);
             a.items = hits;
             if (hits.length() == 0) { note(a, results, "Nothing matches \"" + q.trim() + "\"."); return; }
@@ -72,7 +76,11 @@ final class VodSearch {
         field.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int b, int c, int d) { }
             public void onTextChanged(CharSequence s, int b, int c, int d) { }
-            public void afterTextChanged(Editable s) { UI.removeCallbacks(render[0]); UI.postDelayed(render[0], 350); }
+            public void afterTextChanged(Editable s) {
+                UI.removeCallbacks(render[0]);
+                if (XtreamProtocol.searchKey(s.toString()).length() < 3) render[0].run();
+                else UI.postDelayed(render[0], 350);
+            }
         });
         field.setOnEditorActionListener((v, action, event) -> {
             UI.removeCallbacks(render[0]);
@@ -88,7 +96,7 @@ final class VodSearch {
         UI.removeCallbacks(render[0]);
         if (!returning) field.requestFocus();
         if (index != null && indexKey.equals(key)) { render[0].run(); return; }
-        note(a, results, "Loading the list…");
+        render[0].run();
         a.request(type.equals("series") ? "get_series" : "get_vod_streams", o -> {
             JSONArray all = o.optJSONArray("list");
             index = a.withoutHiddenIn(type, all == null ? new JSONArray() : all);
