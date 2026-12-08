@@ -167,14 +167,39 @@ public class MainActivity extends Activity {
   searchField.setOnEditorActionListener((v,action,event)->{searchHandler.removeCallbacks(searchRender);renderSearch();((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(searchField.getWindowToken(),0);if(searchResults.getChildCount()>0)searchResults.getChildAt(0).requestFocus();return true;});
   searchSummary=label("",15);searchSummary.setTextColor(Theme.MUTED);searchSummary.setPadding(dp(8),0,dp(8),0);column.addView(searchSummary,new LinearLayout.LayoutParams(-1,dp(36)));
   ScrollView sv=new ScrollView(this);searchResults=new LinearLayout(this);searchResults.setOrientation(LinearLayout.VERTICAL);sv.addView(searchResults);column.addView(sv,new LinearLayout.LayoutParams(-1,0,1));
-  if(liveIndex!=null&&liveIndexAccount.equals(accountPrefix())){rebuildSearchIndex();loadOtherPlaylistsForSearch();renderSearch();if(focusResume(searchResults))return;if(!searchQuery.isEmpty()&&searchResults.getChildCount()>0)searchResults.getChildAt(0).requestFocus();else searchField.requestFocus();return;}
-  searchField.requestFocus();searchSummary.setText("Loading the channel list…");
-  request("get_live_streams",o->{JSONArray list=o.optJSONArray("list");activeLive=list==null?new JSONArray():list;String pid=library.activeId();for(int i=0;i<activeLive.length();i++){JSONObject it=activeLive.optJSONObject(i);if(it!=null)try{it.put("playlist",pid);}catch(JSONException ignored){}}liveIndexAccount=accountPrefix();rebuildSearchIndex();loadOtherPlaylistsForSearch();renderSearch();},"Unable to load channels");
+  searchField.requestFocus();
+  renderSearch();
  }
+ int searchLoadingGeneration = -1;
+ void loadLiveSearchIndex(){
+  if(searchLoadingGeneration==screenGeneration)return;
+  final int generation=screenGeneration;
+  searchLoadingGeneration=generation;
+  searchSummary.setText("Loading the channel list…");
+  apiQuiet("get_live_streams", result -> {
+   if(generation!=screenGeneration || !mode.equals("search"))return;
+   searchLoadingGeneration=-1;
+   if(result==null){
+    if(XtreamProtocol.searchKey(searchQuery).length()>=3)searchSummary.setText("Unable to load channels. Check the playlist connection and try again.");
+    return;
+   }
+   JSONArray list=result.optJSONArray("list");
+   activeLive=list==null?new JSONArray():list;
+   String playlistId=library.activeId();
+   for(int i=0;i<activeLive.length();i++){
+    JSONObject channel=activeLive.optJSONObject(i);
+    if(channel!=null)try{channel.put("playlist",playlistId);}catch(JSONException ignored){}
+   }
+   liveIndexAccount=accountPrefix();
+   rebuildSearchIndex();
+   renderSearch();
+  });
+ }
+
  // Search covers every saved playlist: the active one loads as before; the others load in the background and are kept for this session.
  JSONArray activeLive; final Map<String,JSONArray> otherLive=new HashMap<>(); final Set<String> otherLiveLoading=new HashSet<>();
  void rebuildSearchIndex(){if(activeLive==null)return;JSONArray all=new JSONArray();for(int i=0;i<activeLive.length();i++)all.put(activeLive.opt(i));String activeId=library.activeId(),pre=accountPrefix();JSONArray pls=library.all();for(int i=0;i<pls.length();i++){JSONObject p=pls.optJSONObject(i);if(p==null)continue;String id=p.optString("id");JSONArray l=otherLive.get(id);if(l==null||id.equals(activeId)||Library.prefixOf(p).equals(pre))continue;for(int j=0;j<l.length();j++)all.put(l.opt(j));}liveIndex=all;liveIndexNames=new String[all.length()];for(int i=0;i<all.length();i++){JSONObject it=all.optJSONObject(i);liveIndexNames[i]=it==null?"":XtreamProtocol.searchKey(it.optString("name"));}}
- void loadOtherPlaylistsForSearch(){JSONArray pls=library.all();String activeId=library.activeId();for(int i=0;i<pls.length();i++){JSONObject p=pls.optJSONObject(i);if(p==null)continue;String id=p.optString("id");if(id.equals(activeId)||otherLive.containsKey(id)||!otherLiveLoading.add(id))continue;new Thread(()->{JSONArray l;try{l=library.liveChannelsOf(p);}catch(Exception e){l=new JSONArray();}final JSONArray got=l;runOnUiThread(()->{otherLiveLoading.remove(id);otherLive.put(id,got);if(liveIndex==null||activeLive==null)return;rebuildSearchIndex();if(mode.equals("search")&&searchResults!=null){if(searchResults.hasFocus())updateSearchSummary();else renderSearch();}});}).start();}}
+ void loadOtherPlaylistsForSearch(){JSONArray pls=library.all();String activeId=library.activeId();for(int i=0;i<pls.length();i++){JSONObject p=pls.optJSONObject(i);if(p==null)continue;String id=p.optString("id");if(id.equals(activeId)||otherLive.containsKey(id)||!otherLiveLoading.add(id))continue;new Thread(()->{JSONArray l;try{l=library.liveChannelsOf(p);}catch(Exception e){l=new JSONArray();}final JSONArray got=l;runOnUiThread(()->{otherLiveLoading.remove(id);otherLive.put(id,got);if(liveIndex==null||activeLive==null||isFinishing()||isDestroyed())return;rebuildSearchIndex();if(mode.equals("search")&&searchResults!=null){if(searchResults.hasFocus())updateSearchSummary();else renderSearch();}});}).start();}}
  boolean fromActive(JSONObject item){String pid=item.optString("playlist");return pid.isEmpty()||pid.equals(library.activeId());}
  /** "  ·  Playlist name" after a search result, when there is more than one playlist. */
  String playlistTag(JSONObject item){if(library.all().length()<2)return "";String pid=item.optString("playlist");return "   ·  "+Library.nameOf(library.find(pid.isEmpty()?library.activeId():pid));}
@@ -182,14 +207,24 @@ public class MainActivity extends Activity {
  String lastSearchSummary="";
  void updateSearchSummary(){if(searchSummary!=null)searchSummary.setText(lastSearchSummary+(otherLiveLoading.isEmpty()?"":"  •  loading "+otherLiveLoading.size()+(otherLiveLoading.size()==1?" more playlist…":" more playlists…")));}
  void renderSearch(){
-  if(!mode.equals("search")||searchResults==null||liveIndex==null)return;searchResults.removeAllViews();searchHits=new JSONArray();
+  if(!mode.equals("search")||searchResults==null)return;
+  searchResults.removeAllViews();
+  searchHits=new JSONArray();
   String q=XtreamProtocol.searchKey(searchQuery);
-  // Nothing is listed until 3 characters are typed; then matches come from every saved playlist.
-  if(q.length()<3){int pls=library.all().length();lastSearchSummary=(q.isEmpty()?"":"Keep typing: results start at 3 letters.  ")+"Type at least 3 letters of a channel name to search "+liveIndex.length()+" channels"+(pls>1?" in "+pls+" playlists":"")+". Press OK on a result to play, add to Favorites (★), add to a category or hide it (⊘).";updateSearchSummary();return;}
+  if(q.length()<3){
+   searchSummary.setText("Type at least 3 characters of a channel name to search.");
+   return;
+  }
+  if(liveIndex==null || !liveIndexAccount.equals(accountPrefix())){
+   loadLiveSearchIndex();
+   return;
+  }
+  loadOtherPlaylistsForSearch();
   Set<String> hidden=new HashSet<>(prefs.getStringSet(hiddenKey("live"),new HashSet<>()));List<Integer> starts=new ArrayList<>(),contains=new ArrayList<>();for(int i=0;i<liveIndexNames.length;i++){if(!hidden.isEmpty()){JSONObject it=liveIndex.optJSONObject(i);if(it!=null&&fromActive(it)&&hidden.contains(it.optString("category_id")))continue;}int rank=XtreamProtocol.searchRank(liveIndexNames[i],q);if(rank==0)starts.add(i);else if(rank==1)contains.add(i);}
   Set<String> hc=hiddenChannels();List<Integer> hiddenHits=new ArrayList<>();starts.addAll(contains);if(!hc.isEmpty()){for(Iterator<Integer> it=starts.iterator();it.hasNext();){int i=it.next();JSONObject o=liveIndex.optJSONObject(i);if(o!=null&&fromActive(o)&&hc.contains(o.optString("stream_id"))){hiddenHits.add(i);it.remove();}}starts.addAll(hiddenHits);}int limit=Math.min(starts.size(),150);
   lastSearchSummary=(starts.isEmpty()?"No channels match \""+searchQuery.trim()+"\""+(hidden.isEmpty()?"":" (hidden categories are left out)"):starts.size()+(starts.size()==1?" channel":" channels")+(limit<starts.size()?" (showing the first "+limit+", keep typing to narrow it down)":"")+"  •  ★ = in Favorites"+(hiddenHits.isEmpty()?"":"  •  ⊘ = hidden"));updateSearchSummary();
   for(int n=0;n<limit;n++){JSONObject item=liveIndex.optJSONObject(starts.get(n));if(item!=null)searchRow(item);}
+  if(resumeStreamId!=null)focusResume(searchResults);
  }
  void searchAction(JSONObject item,TextView row){
   String id=item.optString("stream_id"),title=item.optString("name","Untitled"),ext=item.optString("container_extension","ts");if(ext.isEmpty())ext="ts";final String extension=ext;
