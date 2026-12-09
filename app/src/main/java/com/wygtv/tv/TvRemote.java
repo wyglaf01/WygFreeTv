@@ -537,6 +537,8 @@ final class TvRemote {
                     if (FocusWrap.moveWithinPane(a.side, focused, key)
                             || FocusWrap.moveWithinPane(a.detail, focused, key)) return true;
                 }
+                if ((a.mode.equals("settings") || a.mode.equals("playlists"))
+                        && FocusWrap.moveWithinPane(a.body, a.getCurrentFocus(), key)) return true;
                 // Down on the last item goes back to the top, Up on the first goes to the bottom.
                 return !a.mode.equals("guide") && FocusWrap.screenKey(a.getWindow().getDecorView(), a.getCurrentFocus(), e);
             case KeyEvent.KEYCODE_MOVE_HOME:

@@ -3,6 +3,7 @@ package com.wygtv.tv;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -62,7 +63,6 @@ final class NavRail {
             add("⌕", "Search channels", "search", current, () -> a.searchLive());
             rail.addView(new View(a), new LinearLayout.LayoutParams(-1, 0, 1));
             add("⚙", "Settings", "settings", current, () -> a.settings());
-            lockEnds();
             return;
         }
         add("⌂", "Home", "home", current, () -> a.home());
@@ -76,18 +76,6 @@ final class NavRail {
         rail.addView(new View(a), new LinearLayout.LayoutParams(-1, 0, 1));
         add("☰", "Playlists", "playlists", current, () -> a.playlists());
         add("⚙", "Settings", "settings", current, () -> a.settings());
-        lockEnds();
-    }
-
-    /** Up from the top item goes to the bottom one and Down from the bottom goes back to the top, staying in the menu. */
-    private void lockEnds() {
-        if (!items.isEmpty()) {
-            TextView top = items.get(0), bottom = items.get(items.size() - 1);
-            top.setId(View.generateViewId());
-            bottom.setId(View.generateViewId());
-            top.setNextFocusUpId(bottom.getId());
-            bottom.setNextFocusDownId(top.getId());
-        }
     }
 
     private void add(String icon, String label, String key, String current, Runnable action) {
@@ -114,11 +102,20 @@ final class NavRail {
             if (focused) setExpanded(true);
             else rail.post(() -> { if (!rail.hasFocus()) setExpanded(false); });
         });
-        // Right closes the menu and goes back into the screen.
+        // Keep vertical movement on the rail even while it overlaps the content.
         v.setOnKeyListener((w, code, e) -> {
-            if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) { collapseAndReturn(); return true; }
+            if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN) {
+                if (e.getAction() == KeyEvent.ACTION_DOWN) {
+                    int row = items.indexOf(v);
+                    int next = row + (code == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1);
+                    if (next >= 0 && next < items.size()) items.get(next).requestFocus();
+                    else if (e.getRepeatCount() == 0) items.get(Math.floorMod(next, items.size())).requestFocus();
+                }
+                return true;
+            }
+            if (e.getAction() == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_RIGHT) { collapseAndReturn(); return true; }
             // Back closes the menu first instead of leaving the screen.
-            if (code == android.view.KeyEvent.KEYCODE_BACK) { if (e.getAction() == android.view.KeyEvent.ACTION_UP) collapseAndReturn(); return true; }
+            if (code == KeyEvent.KEYCODE_BACK) { if (e.getAction() == KeyEvent.ACTION_UP) collapseAndReturn(); return true; }
             return false;
         });
         items.add(v);
