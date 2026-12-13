@@ -98,7 +98,7 @@ final class LivePreview {
                 @Override public void onRenderedFirstFrame() { if (label != null) label.setVisibility(View.GONE); }
             });
         }
-        player.setMediaItem(MediaItem.fromUri(url));
+        player.setMediaItem(PlaybackMedia.fromUri(url));
         player.prepare();
         player.play();
     }
