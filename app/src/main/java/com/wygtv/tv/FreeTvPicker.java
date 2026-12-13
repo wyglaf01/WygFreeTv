@@ -65,8 +65,8 @@ final class FreeTvPicker {
     }
 
     private static void showProviders(MainActivity activity, Runnable afterSave) {
-        String[] names = {"Plex Live TV", "Pluto TV", "Samsung TV Plus", "Roku Channel", "Xumo Play", "Sling Freestream", "Tubi", "LG Channels", "DistroTV", "Local Now", "Zeam", "STIRR", "ViX"};
-        String[] urls = {"https://www.plex.tv/watch-free/", "https://pluto.tv/", "https://www.samsungtvplus.com/", "https://therokuchannel.roku.com/", "https://play.xumo.com/", "https://www.sling.com/freestream", "https://tubitv.com/", "https://www.lgchannels.com/", "https://www.distro.tv/", "https://localnow.com/", "https://zeam.com/", "https://stirr.com/", "https://vix.com/"};
+        String[] names = {"Plex Live TV", "Nexonic IPTV", "Pluto TV", "Samsung TV Plus", "Roku Channel", "Xumo Play", "Sling Freestream", "Tubi", "LG Channels", "DistroTV", "Local Now", "Zeam", "STIRR", "ViX"};
+        String[] urls = {"https://www.plex.tv/watch-free/", "https://github.com/nexonic-technologies/nexonic-iptv", "https://pluto.tv/", "https://www.samsungtvplus.com/", "https://therokuchannel.roku.com/", "https://play.xumo.com/", "https://www.sling.com/freestream", "https://tubitv.com/", "https://www.lgchannels.com/", "https://www.distro.tv/", "https://localnow.com/", "https://zeam.com/", "https://stirr.com/", "https://vix.com/"};
         new Dialogs.Builder(activity).setTitle("Free TV providers • external websites")
                 .setItems(names, (d, which) -> {
                     try {
