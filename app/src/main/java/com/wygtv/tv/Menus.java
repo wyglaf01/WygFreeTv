@@ -588,6 +588,7 @@ final class Menus {
             break;
         }
         case "Manage app": {
+            row(a, list, "Check for updates", "WygFreeTv " + Updater.installedName(a) + "  •  press OK to look for a newer version and install it over this one", () -> Updater.check(a, true));
             groupRow(a, list, "Appearance", "Theme, app mode, start-up screen and guide rows");
             final int tmdbRow = list.getChildCount();
             keyRow(a, list, "Movie & series info (TMDb)", Tmdb.PREF_KEY, Tmdb.builtInKey(), "TMDb", "posters, plots, cast and ratings", tmdbRow);
@@ -602,7 +603,6 @@ final class Menus {
             });
             row(a, list, "Back up playlists", "save playlists, favorites, your categories, My List, hidden items and all settings to a dated WygTV backup file", () -> Backup.backup(a));
             row(a, list, "Restore from a backup", "reload everything from a WygTV backup file", () -> Backup.restore(a));
-            row(a, list, "Check for updates", "WygFreeTv " + Updater.installedName(a) + "  •  press OK to look for a newer version and install it over this one", () -> Updater.check(a, true));
             final int autoRow = list.getChildCount();
             boolean auto = a.prefs.getBoolean(Updater.PREF_AUTO, true);
             row(a, list, "Look for updates at start-up", auto ? "On  •  offers new versions when WygFreeTv opens" : "Off", () -> {
