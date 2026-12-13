@@ -701,17 +701,23 @@ final class Menus {
 
     static String freeGuideUrl(String code) { return "https://epg.pw/xmltv/epg_" + code + ".xml.gz"; }
 
+    private static final String PLEX_US_GUIDE_URL =
+            "https://github.com/matthuisman/i.mjh.nz/raw/master/Plex/us.xml.gz";
+
     /** Settings → Extra TV guides: the saved links, add, priority. */
     static void extraGuides(MainActivity a, int focusRow) {
         java.util.List<String> urls = a.library.extras.urls();
         java.util.List<String> labels = new java.util.ArrayList<>();
         for (String u : urls) {
             String st = a.library.extras.status(u);
-            labels.add((labels.size() + 1) + ".  " + hostOf(u) + "  " + tail(u) + (st.isEmpty() ? "" : "   (" + st + ")"));
+            String name = PLEX_US_GUIDE_URL.equals(u) ? "Plex US guide" : hostOf(u) + "  " + tail(u);
+            labels.add((labels.size() + 1) + ".  " + name + (st.isEmpty() ? "" : "   (" + st + ")"));
         }
         final int add = labels.size();
         labels.add("+ Add a guide link");
         labels.add("+ Add a free guide by country");
+        final int addPlex = urls.contains(PLEX_US_GUIDE_URL) ? -1 : labels.size();
+        if (addPlex >= 0) labels.add("+ Add Plex US guide");
         final int prio = labels.size();
         labels.add(a.library.extras.first() ? "Order: extra guides first, then the playlist's  (press OK to change)"
                 : "Order: the playlist's guide first, extra guides fill the gaps  (press OK to change)");
@@ -720,6 +726,7 @@ final class Menus {
                     if (w < add) extraGuide(a, urls.get(w), focusRow);
                     else if (w == add) addExtraGuide(a, focusRow);
                     else if (w == add + 1) choose(a, "Free guide for which country?", FREE_GUIDE_LABELS, -1, i -> saveExtraGuide(a, freeGuideUrl(FREE_GUIDE_CODES[i]), focusRow));
+                    else if (w == addPlex) saveExtraGuide(a, PLEX_US_GUIDE_URL, focusRow);
                     else if (w == prio) {
                         a.prefs.edit().putBoolean(ExtraGuides.PREF_FIRST, !a.library.extras.first()).apply();
                         settings(a, focusRow);
