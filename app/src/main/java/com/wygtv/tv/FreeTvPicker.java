@@ -29,9 +29,38 @@ final class FreeTvPicker {
 
     static void open(MainActivity activity, Runnable afterSave) {
         new Dialogs.Builder(activity).setTitle("Free Internet TV")
-                .setItems(new String[]{"Browse free M3U playlists", "Free TV providers (official websites)"}, (d, which) -> {
-                    if (which == 0) loadCatalog(activity, afterSave); else showProviders(activity, afterSave);
+                .setItems(new String[]{"U.S. Free TV (IPTV-org) — Save & load", "Worldwide Free TV (IPTV-org) — Save & load", "Browse countries and languages", "Free TV providers (official websites)"}, (d, which) -> {
+                    if (which == 0) quickAdd(activity, afterSave, "U.S. Free TV", "https://iptv-org.github.io/iptv/countries/us.m3u");
+                    else if (which == 1) quickAdd(activity, afterSave, "Worldwide Free TV", "https://iptv-org.github.io/iptv/index.m3u");
+                    else if (which == 2) loadCatalog(activity, afterSave); else showProviders(activity, afterSave);
                 }).setNegativeButton("Cancel", null).show();
+    }
+
+    private static void quickAdd(MainActivity activity, Runnable afterSave, String title, String url) {
+        Library library = activity.library;
+        JSONArray all = library.all();
+        JSONObject playlist = null;
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject item = all.optJSONObject(i);
+            if (item != null && Library.M3U.equals(item.optString("type"))
+                    && url.equals(item.optString("url").trim())) {
+                playlist = item;
+                break;
+            }
+        }
+        if (playlist == null) {
+            playlist = Library.newPlaylist(Library.M3U);
+            try {
+                playlist.put("title", title).put("url", url);
+            } catch (JSONException e) {
+                Menus.alert(activity, "Couldn’t save the free TV playlist.");
+                return;
+            }
+            all.put(playlist);
+            library.saveAll(all);
+        }
+        activity.switchPlaylist(playlist);
+        afterSave.run();
     }
 
     private static void showProviders(MainActivity activity, Runnable afterSave) {
