@@ -1,10 +1,10 @@
-name: Publish WygIPTV release
+name: Publish WygFreeTv release
 
 on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: Successful WygIPTV build run ID
+        description: Successful WygFreeTv build run ID
         required: true
       tag:
         description: Release tag (for example v1.0.146-3)
@@ -31,9 +31,9 @@ jobs:
           [[ "$RUN_ID" =~ ^[0-9]+$ && "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]
           run=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID")
           build_sha=$(jq -er 'select(.conclusion == "success" and .head_branch == "main" and .path == ".github/workflows/build.yml") | .head_sha' <<< "$run")
-          gh run download "$RUN_ID" --name wygiptv --dir dist
-          unzip -tq dist/wygiptv.apk
-          signer=$(keytool -printcert -jarfile dist/wygiptv.apk)
+          gh run download "$RUN_ID" --name wygfreetv --dir dist
+          unzip -tq dist/wygfreetv.apk
+          signer=$(keytool -printcert -jarfile dist/wygfreetv.apk)
           grep -Fq 'SHA256: DB:EC:08:69:03:C4:8C:AE:C6:22:AD:03:53:39:93:D1:46:55:01:CA:85:A6:65:FC:D0:F8:5F:38:1E:D6:B7:05' <<< "$signer"
           version=$(jq -er '.versionName' dist/version.json)
           [[ "$TAG" == "v$version" ]]
@@ -43,6 +43,8 @@ jobs:
             gh api "repos/$GH_REPO/compare/$build_sha...$GITHUB_SHA" --paginate | jq -es 'all(.[]; all(.files[]?; .filename == ".github/workflows/release.yml"))' >/dev/null
             release_sha="$GITHUB_SHA"
           fi
-          gh release create "$TAG" dist/wygiptv.apk \
-            --target "$release_sha" --title "WygIPTV $version" \
+          # Same APK under the old name too, so the old WygIPTV links and Downloader code keep working.
+          cp dist/wygfreetv.apk dist/wygiptv.apk
+          gh release create "$TAG" dist/wygfreetv.apk dist/wygiptv.apk \
+            --target "$release_sha" --title "WygFreeTv $version" \
             --notes "Android TV APK from [verified build](https://github.com/$GH_REPO/actions/runs/$RUN_ID)."

@@ -1,11 +1,11 @@
-# WygIPTV
+# WygFreeTv
 
-Android TV IPTV player. The standalone repository starts from the WygIPTV release source at commit `e415ea3` in `wyglaf01/WygTV-AndroidTV`.
+Android TV player (formerly called WygIPTV). The standalone repository starts from the old WygIPTV release source at commit `e415ea3` in `wyglaf01/WygTV-AndroidTV`.
 
 ## Build
 
-Open the repository in Android Studio with JDK 17, Android SDK 35 and Gradle 8.9, or run `gradle :app:assembleDebug` with those tools installed. On GitHub, the **Build WygIPTV APK** workflow runs on pushes to `main` and can also be started manually. Download the `wygiptv` artifact from a successful run.
+Open the repository in Android Studio with JDK 17, Android SDK 35 and Gradle 8.9, or run `gradle :app:assembleDebug` with those tools installed. On GitHub, the **Build WygFreeTv APK** workflow runs on pushes to `main` and can also be started manually. Download the `wygfreetv` artifact from a successful run.
 
-The Android package ID is `com.wygtv.iptv`. To install over an existing copy, configure the original signing key and use a version code at least as high as the installed build. For stable signing, configure the repository secrets `WYGTV_KEYSTORE_B64` and `WYGTV_KEY_PASSWORD`. The workflow uses a temporary debug key if the signing secret is absent.
+The Android package ID stays `com.wygtv.iptv` from the WygIPTV days, so new builds install over copies people already have. To install over an existing copy, configure the original signing key and use a version code at least as high as the installed build. For stable signing, configure the repository secrets `WYGTV_KEYSTORE_B64` and `WYGTV_KEY_PASSWORD`.
 
-In-app update checks are disabled until a release URL accessible to TVs is configured. Signed-in GitHub users can retrieve APKs from Actions while this repository is private.
+Releases carry the APK as `wygfreetv.apk` and, for old links, also as `wygiptv.apk`.

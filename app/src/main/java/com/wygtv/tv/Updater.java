@@ -22,6 +22,7 @@ import java.net.URL;
 
 /** In-app updates are available when a device-accessible release URL is configured. */
 final class Updater {
+    // The update page keeps its old WygIPTV address and file name (wygiptv.apk) so copies already installed still find updates.
     static final String RELEASE = "https://wygiptv-guide.inwardgrebe17.chatgpt.site/";
     static final String PREF_AUTO = "update_check_startup";
 
@@ -42,16 +43,16 @@ final class Updater {
         if (a.prefs.getBoolean(PREF_AUTO, true)) check(a, false);
     }
 
-    /** Looks for a newer WygIPTV. When {@code manual}, also says so when it is already up to date or the check fails. */
+    /** Looks for a newer WygFreeTv. When {@code manual}, also says so when it is already up to date or the check fails. */
     static void check(MainActivity a, boolean manual) {
-        if (manual) Toast.makeText(a, "Checking for a WygIPTV update…", Toast.LENGTH_SHORT).show();
+        if (manual) Toast.makeText(a, "Checking for a WygFreeTv update…", Toast.LENGTH_SHORT).show();
         new Thread(() -> {
             JSONObject info = null;
             try { info = new JSONObject(new String(fetch(RELEASE + "version.json"), "UTF-8")); } catch (Exception ignored) { }
             final JSONObject latest = info;
             a.runOnUiThread(() -> {
                 if (a.isFinishing()) return;
-                if (latest == null) { if (manual) Menus.alert(a, "Couldn't reach the WygIPTV update page. Check the internet connection and try again."); return; }
+                if (latest == null) { if (manual) Menus.alert(a, "Couldn't reach the WygFreeTv update page. Check the internet connection and try again."); return; }
                 int code = latest.optInt("versionCode", -1), mine = installedCode(a);
                 String name = latest.optString("versionName", String.valueOf(code));
                 String hash = latest.optString("sha256", "");
@@ -59,8 +60,8 @@ final class Updater {
                     if (manual) Menus.alert(a, "The release information is incomplete. Try again later.");
                     return;
                 }
-                if (!isNewer(code, mine)) { if (manual) Toast.makeText(a, "WygIPTV " + installedName(a) + " is the latest version.", Toast.LENGTH_LONG).show(); return; }
-                new Dialogs.Builder(a).setTitle("WygIPTV update available")
+                if (!isNewer(code, mine)) { if (manual) Toast.makeText(a, "WygFreeTv " + installedName(a) + " is the latest version.", Toast.LENGTH_LONG).show(); return; }
+                new Dialogs.Builder(a).setTitle("WygFreeTv update available")
                         .setMessage("Version " + name + " is ready (you have " + installedName(a) + ").\n\nIt installs over this one, and your playlists, favourites and settings are kept.")
                         .setPositiveButton("Update now", (d, w) -> download(a, name, code, hash))
                         .setNegativeButton("Later", null).show();
@@ -72,7 +73,7 @@ final class Updater {
         // Already downloaded (e.g. the person went to allow installs first): go straight to installing.
         if (ApkProvider.file(a).exists() && a.prefs.getInt("update_downloaded", -1) == code) { install(a); return; }
         a.prefs.edit().remove("update_downloaded").apply();
-        AlertDialog progress = new Dialogs.Builder(a).setTitle("Downloading WygIPTV " + name).setMessage("Starting…").setCancelable(false).show();
+        AlertDialog progress = new Dialogs.Builder(a).setTitle("Downloading WygFreeTv " + name).setMessage("Starting…").setCancelable(false).show();
         new Thread(() -> {
             File apk = ApkProvider.file(a);
             String error = null;
@@ -110,18 +111,18 @@ final class Updater {
         }).start();
     }
 
-    /** True while WygIPTV waits for the person to allow "install unknown apps"; the install carries on when they come back. */
+    /** True while WygFreeTv waits for the person to allow "install unknown apps"; the install carries on when they come back. */
     private static boolean waitingForPermission;
 
     static boolean canInstall(MainActivity a) {
         return Build.VERSION.SDK_INT < 26 || a.getPackageManager().canRequestPackageInstalls();
     }
 
-    /** Installs the downloaded APK, first sending the person to "install unknown apps" when WygIPTV isn't allowed yet. */
+    /** Installs the downloaded APK, first sending the person to "install unknown apps" when WygFreeTv isn't allowed yet. */
     static void install(MainActivity a) {
         if (!canInstall(a)) { askPermission(a); return; }
         waitingForPermission = false;
-        Toast.makeText(a, "Installing the WygIPTV update…", Toast.LENGTH_SHORT).show();
+        Toast.makeText(a, "Installing the WygFreeTv update…", Toast.LENGTH_SHORT).show();
         new Thread(() -> {
             String error = null;
             try { installWithSession(a); } catch (Exception e) { error = e.getMessage(); }
@@ -136,8 +137,8 @@ final class Updater {
         if (!waitingForPermission || !ApkProvider.file(a).exists()) return;
         if (canInstall(a)) { install(a); return; }
         waitingForPermission = false;
-        new Dialogs.Builder(a).setTitle("WygIPTV still can't install updates")
-                .setMessage("The update is downloaded. Allow WygIPTV to install apps, then press Back and it installs straight away.")
+        new Dialogs.Builder(a).setTitle("WygFreeTv still can't install updates")
+                .setMessage("The update is downloaded. Allow WygFreeTv to install apps, then press Back and it installs straight away.")
                 .setPositiveButton("Open setting", (d, w) -> askPermission(a))
                 .setNegativeButton("Cancel", null).show();
     }
@@ -146,14 +147,14 @@ final class Updater {
         waitingForPermission = true;
         try {
             a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName())));
-            Toast.makeText(a, "Turn on \"Allow from this source\" for WygIPTV, then press Back. The update installs right away.", Toast.LENGTH_LONG).show();
+            Toast.makeText(a, "Turn on \"Allow from this source\" for WygFreeTv, then press Back. The update installs right away.", Toast.LENGTH_LONG).show();
         } catch (Exception e) {
             waitingForPermission = false;
-            Menus.alert(a, "Allow WygIPTV to install apps: Settings > Apps > Special app access > Install unknown apps (on Fire TV: Settings > My Fire TV > Developer options > Install unknown apps). Then choose Update again; the download is kept.");
+            Menus.alert(a, "Allow WygFreeTv to install apps: Settings > Apps > Special app access > Install unknown apps (on Fire TV: Settings > My Fire TV > Developer options > Install unknown apps). Then choose Update again; the download is kept.");
         }
     }
 
-    /** PackageInstaller session: the system shows its own "Install" confirmation, then replaces WygIPTV. */
+    /** PackageInstaller session: the system shows its own "Install" confirmation, then replaces WygFreeTv. */
     private static void installWithSession(MainActivity a) throws Exception {
         PackageInstaller pi = a.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
@@ -190,7 +191,7 @@ final class Updater {
         switch (status) {
             case PackageInstaller.STATUS_FAILURE_CONFLICT:
             case PackageInstaller.STATUS_FAILURE_INCOMPATIBLE:
-                return "This update can't install over the WygIPTV you have, because it was signed differently. Back up in Settings, uninstall WygIPTV once, install it again from the Downloader code, then restore.";
+                return "This update can't install over the WygFreeTv you have, because it was signed differently. Back up in Settings, uninstall WygFreeTv once, install it again from the Downloader code, then restore.";
             case PackageInstaller.STATUS_FAILURE_STORAGE:
                 return "There isn't enough space on this TV for the update.";
             case PackageInstaller.STATUS_FAILURE_ABORTED:
@@ -205,7 +206,7 @@ final class Updater {
         c.setConnectTimeout(15000);
         c.setReadTimeout(30000);
         c.setInstanceFollowRedirects(true);
-        c.setRequestProperty("User-Agent", "WygIPTV");
+        c.setRequestProperty("User-Agent", "WygFreeTv");
         if (c.getResponseCode() != 200) { c.disconnect(); throw new Exception("HTTP " + c.getResponseCode()); }
         return c;
     }
