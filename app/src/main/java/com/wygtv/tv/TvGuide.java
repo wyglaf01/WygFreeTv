@@ -16,7 +16,6 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -696,7 +695,7 @@ final class TvGuide {
                 @Override public void onPlayerError(PlaybackException error) { previewError.setVisibility(View.VISIBLE); }
             });
         }
-        preview.setMediaItem(MediaItem.fromUri(url));
+        preview.setMediaItem(PlaybackMedia.fromUri(url));
         preview.prepare();
         preview.play();
     }
