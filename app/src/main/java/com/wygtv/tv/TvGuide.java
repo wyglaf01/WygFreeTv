@@ -44,6 +44,7 @@ final class TvGuide {
     private static final long HORIZON = 24 * 60 * EpgGrid.MINUTE;
 
     private final MainActivity a;
+    private final String initialPlaylistId;
     private final JSONArray channels;
     /** True when the list holds channels from more than one playlist (Favorites or your own categories); rows then name their playlist. */
     private final boolean mixed;
@@ -68,7 +69,7 @@ final class TvGuide {
     private java.text.DateFormat timeFmt;
 
     private PlayerView previewView;
-    private TextView clock, infoChannel, infoTitle, infoTime, infoLeft, infoDesc, infoNext, previewLabel, previewError;
+    private TextView clock, infoChannel, infoTitle, infoSource, infoTime, infoLeft, infoDesc, infoNext, previewLabel, previewError;
     private ProgressBar progress;
     private LinearLayout timeHeader, rows;
     private View nowLine;
@@ -90,6 +91,7 @@ final class TvGuide {
     private TvGuide(MainActivity a, JSONArray channels, String categoryTitle) {
         this.a = a;
         this.channels = channels;
+        this.initialPlaylistId = a.library.activeId();
         this.categoryTitle = categoryTitle;
         java.util.Set<String> from = new java.util.HashSet<>();
         for (int i = 0; i < channels.length(); i++) { JSONObject o = channels.optJSONObject(i); if (o != null) from.add(o.optString("playlist").isEmpty() ? a.library.activeId() : o.optString("playlist")); }
@@ -217,6 +219,10 @@ final class TvGuide {
         infoTitle.setMaxLines(2);
         infoTitle.setEllipsize(TextUtils.TruncateAt.END);
         info.addView(infoTitle);
+        infoSource = text("", 13, Theme.ACCENT, false);
+        infoSource.setSingleLine(true);
+        infoSource.setEllipsize(TextUtils.TruncateAt.END);
+        info.addView(infoSource);
         LinearLayout timeRow = new LinearLayout(a);
         timeRow.setGravity(Gravity.CENTER_VERTICAL);
         info.addView(timeRow, new LinearLayout.LayoutParams(-1, a.dp(24)));
@@ -550,6 +556,9 @@ final class TvGuide {
         if (ch == null) return;
         String name = ch.optString("name", "Channel"), num = ch.optString("num", "");
         infoChannel.setText(((num.isEmpty() || num.equals("0")) ? "" : num + " · ") + name.toUpperCase(java.util.Locale.getDefault()));
+        String sourceId = ch.optString("playlist");
+        JSONObject sourcePlaylist = a.library.find(sourceId.isEmpty() ? initialPlaylistId : sourceId);
+        infoSource.setText("Source playlist: " + (sourcePlaylist == null ? "Unknown" : Library.nameOf(sourcePlaylist)));
         previewLabel.setText(name + " · live preview");
         List<EpgGrid.Program> progs = epg.get(key(row));
         EpgGrid.Program p = c.program;
