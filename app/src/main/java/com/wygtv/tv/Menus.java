@@ -57,7 +57,7 @@ final class Menus {
         heading.setTypeface(null, Typeface.BOLD);
         heading.setGravity(Gravity.CENTER);
         center.addView(heading, new LinearLayout.LayoutParams(-1, a.dp(56)));
-        TextView hint = a.label("Connect a provider, add the IPTV-org playlist, or restore a backup. You can add more playlists later.", 16);
+        TextView hint = a.label("Pick a starter playlist, connect a provider, or restore a backup.", 16);
         hint.setTextColor(Theme.MUTED);
         hint.setGravity(Gravity.CENTER);
         center.addView(hint, new LinearLayout.LayoutParams(-1, a.dp(40)));
@@ -67,9 +67,11 @@ final class Menus {
         TextView xtream = a.homeTile("⚙", "Xtream Codes\nserver + username", tiles, () -> xtreamForm(a, null, null));
         a.homeTile("☰", "M3U link\nplaylist URL", tiles, () -> m3uForm(a, null));
         a.homeTile("▶", "IPTV-org\nGitHub playlist", tiles, () -> chooseIptvOrg(a));
+        a.homeTile("▶", "Plex US\nLive TV playlist", tiles, () -> choosePlexUs(a));
         a.homeTile("📡", "HDHomeRun\nantenna TV tuner", tiles, () -> hdhrForm(a, null));
         a.homeTile("↺", "Restore\nfrom a backup", tiles, () -> Backup.restore(a));
-        for (int i = 0; i < tiles.getChildCount(); i++) ((TextView) tiles.getChildAt(i)).setTextSize(21);
+        int tileTextSize = a.getResources().getConfiguration().screenWidthDp < 900 ? 16 : 20;
+        for (int i = 0; i < tiles.getChildCount(); i++) ((TextView) tiles.getChildAt(i)).setTextSize(tileTextSize);
         xtream.requestFocus();
     }
 
@@ -95,6 +97,7 @@ final class Menus {
         TextView addX = a.button("+  Add an Xtream Codes login", list, () -> xtreamForm(a, null, null));
         a.button("+  Add an M3U playlist link", list, () -> m3uForm(a, null));
         a.button("+  Add IPTV-org playlist (GitHub)", list, () -> chooseIptvOrg(a));
+        a.button("+  Add Plex US playlist", list, () -> choosePlexUs(a));
         (focus == null ? addX : focus).requestFocus();
     }
 
@@ -229,6 +232,21 @@ final class Menus {
         (existing == null ? title : host).requestFocus();
     }
 
+    private static final String PLEX_US_URL =
+            "https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/plex_us.m3u";
+
+    private static void choosePlexUs(MainActivity a) {
+        JSONArray playlists = a.library.all();
+        for (int i = 0; i < playlists.length(); i++) {
+            JSONObject playlist = playlists.optJSONObject(i);
+            if (playlist != null && PLEX_US_URL.equals(playlist.optString("url"))) {
+                playlistActions(a, playlist);
+                return;
+            }
+        }
+        m3uForm(a, null, PLEX_US_URL);
+    }
+
     private static void chooseIptvOrg(MainActivity a) {
         new Dialogs.Builder(a).setTitle("IPTV-org playlists")
                 .setItems(new String[]{"Choose countries or languages", "U.S. Free TV", "Worldwide by category"}, (d, which) -> {
@@ -244,20 +262,21 @@ final class Menus {
     }
 
     private static void m3uForm(MainActivity a, JSONObject existing, String presetUrl) {
-        boolean iptvOrgPreset = presetUrl != null;
+        boolean plexPreset = PLEX_US_URL.equals(presetUrl);
+        boolean iptvOrgPreset = presetUrl != null && !plexPreset;
         a.mode = "login";
-        a.shell(iptvOrgPreset ? "ADD IPTV-ORG PLAYLIST" : existing == null ? "ADD M3U PLAYLIST" : "EDIT PLAYLIST");
+        a.shell(plexPreset ? "ADD PLEX US PLAYLIST" : iptvOrgPreset ? "ADD IPTV-ORG PLAYLIST" : existing == null ? "ADD M3U PLAYLIST" : "EDIT PLAYLIST");
         LinearLayout form = column(a);
         form.setPadding(a.dp(80), a.dp(4), a.dp(80), 0);
-        EditText title = a.field(form, "Playlist name (e.g. Free channels)", iptvOrgPreset ? (presetUrl.endsWith("/us.m3u") ? "Free TV • United States" : "IPTV-org") : existing == null ? "" : existing.optString("title"));
-        EditText url = a.field(form, "M3U / M3U8 link (http://…)", iptvOrgPreset ? presetUrl : existing == null ? "" : existing.optString("url"));
+        EditText title = a.field(form, "Playlist name (e.g. Free channels)", plexPreset ? "Plex US" : iptvOrgPreset ? (presetUrl.endsWith("/us.m3u") ? "Free TV • United States" : "IPTV-org") : existing == null ? "" : existing.optString("title"));
+        EditText url = a.field(form, "M3U / M3U8 link (http://…)", presetUrl != null ? presetUrl : existing == null ? "" : existing.optString("url"));
         url.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         EditText epg = a.field(form, iptvOrgPreset
                 ? "EPG URL (XMLTV, optional)"
                 : "TV guide (XMLTV) link, optional: leave empty to use the playlist's own",
                 existing == null ? "" : existing.optString("epg"));
-        note(a, form, iptvOrgPreset
-                ? "For programme listings, enter an XMLTV guide URL with channel IDs that match this playlist."
+        note(a, form, plexPreset ? "This third-party playlist is downloaded when you save. Leave the guide link blank to use its included guide."
+                : iptvOrgPreset ? "For programme listings, enter an XMLTV guide URL with channel IDs that match this playlist."
                 : "M3U playlists give you Live TV, grouped the way the playlist groups them.");
         a.button("Save & load", form, () -> {
             String link = url.getText().toString().trim();
