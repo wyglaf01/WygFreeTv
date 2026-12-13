@@ -160,7 +160,7 @@ final class TvGuide {
         bar.addView(clock, new LinearLayout.LayoutParams(-2, -1));
         a.root.addView(bar, 0, new LinearLayout.LayoutParams(-1, a.dp(44)));
         a.status.setLayoutParams(new LinearLayout.LayoutParams(-1, a.dp(24)));
-        a.status.setText("OK  Watch full screen      ◀ ▶  Move through time      ▲ ▼  Change channel      ◀ to ☆  Favorite      ▲ from the top  Pick Favorites or a category, or Search      BACK  " + (a.liveOnly() ? "Exit" : "Live TV"));
+        a.status.setText("OK  Watch full screen      Hold OK  Options      ◀ ▶  Move through time      ▲ ▼  Change channel      ◀ to ☆  Favorite      ▲ from the top  Pick Favorites or a category, or Search      BACK  " + (a.liveOnly() ? "Exit" : "Live TV"));
 
         int screenW = a.getResources().getDisplayMetrics().widthPixels;
         chanW = a.dp(200);
@@ -341,6 +341,7 @@ final class TvGuide {
             if (!star.hasFocus()) star.setTextColor(added ? Theme.ACCENT : Theme.MUTED);
             android.widget.Toast.makeText(a, added ? "★ Added to Favorites" : "Removed from Favorites", android.widget.Toast.LENGTH_SHORT).show();
         });
+        star.setOnLongClickListener(v -> { options(i); return true; });
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(a.dp(36), -1);
         sp.setMargins(0, a.dp(2), a.dp(4), a.dp(2));
         row.addView(star, sp);
@@ -437,6 +438,7 @@ final class TvGuide {
             if (focused && !rebuilding) onCellFocused(row, c);
         });
         v.setOnClickListener(view -> playFullScreen(row));
+        v.setOnLongClickListener(view -> { options(row); return true; });
         v.setOnKeyListener((view, key, e) -> {
             if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
             if (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN) {
@@ -602,6 +604,43 @@ final class TvGuide {
         JSONObject ch = channels.optJSONObject(row);
         String pid = ch == null ? "" : ch.optString("playlist");
         return pid.isEmpty() || pid.equals(a.library.activeId()) ? null : a.library.find(pid);
+    }
+
+    /** Hold OK on a channel's programme (or its star): a pop-up with Watch, Favorites and channel groups. */
+    private void options(int row) {
+        JSONObject ch = channels.optJSONObject(row);
+        if (ch == null) return;
+        final int s = session;
+        final String pre = prefixOf(row), sid = ch.optString("stream_id"), chName = ch.optString("name", "Channel");
+        final boolean fav = a.isFavoriteIn(pre, "live", sid);
+        final String group = VirtualCategories.isVirtual(a.category) ? a.category : null;
+        List<String> items = new ArrayList<>();
+        items.add("▶  Watch full screen");
+        items.add(fav ? "★  Remove from Favorites" : "☆  Add to Favorites");
+        items.add("◆  Add to channel group…");
+        items.add("＋  New channel group…");
+        if (group != null) items.add("✕  Remove from \"" + VirtualCategories.name(a, group) + "\"");
+        items.add("Close");
+        new Dialogs.Builder(a).setTitle(chName).setItems(items.toArray(new String[0]), (d, which) -> {
+            if (s != session) return;
+            if (which == 0) {
+                playFullScreen(row);
+            } else if (which == 1) {
+                String ext = ch.optString("container_extension", "ts");
+                boolean added = a.toggleFavoriteIn(pre, "live", sid, chName, ext.isEmpty() ? "ts" : ext);
+                android.widget.Toast.makeText(a, added ? "★ Added to Favorites" : "Removed from Favorites", android.widget.Toast.LENGTH_SHORT).show();
+                focusRow = row;
+                buildRows();
+            } else if (which == 2) {
+                VirtualCategories.addDialog(a, ch);
+            } else if (which == 3) {
+                VirtualCategories.addToNew(a, ch);
+            } else if (which == 4 && group != null) {
+                String pid = ch.optString("playlist");
+                VirtualCategories.removeFrom(a, group, pid.isEmpty() ? a.library.activeId() : pid, sid);
+                a.showGuide(group, null, false);
+            }
+        }).show();
     }
 
     /** Where this channel's favorite is saved: its own playlist's prefix. */

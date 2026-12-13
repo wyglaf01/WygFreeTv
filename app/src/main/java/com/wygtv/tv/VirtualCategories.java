@@ -80,7 +80,7 @@ final class VirtualCategories {
             JSONArray l = all(a);
             l.put(cat);
             save(a, l);
-            Toast.makeText(a, "Created \"" + name + "\". Add channels with OK on any channel or search result.", Toast.LENGTH_LONG).show();
+            Toast.makeText(a, "Created \"" + name + "\". Add channels by holding OK on a channel in the TV guide.", Toast.LENGTH_LONG).show();
             if (then != null) then.run(cat);
         });
     }
@@ -161,13 +161,19 @@ final class VirtualCategories {
             cats.add(c);
             labels.add((contains(c, playlist, sid) ? "✓  " : "      ") + c.optString("name"));
         }
-        labels.add("+  New category…");
+        labels.add("+  New channel group…");
         new Dialogs.Builder(a).setTitle("Add \"" + item.optString("name", "channel") + "\" to")
                 .setItems(labels.toArray(new String[0]), (d, w) -> {
                     if (w == cats.size()) { create(a, cat -> toggle(a, cat, item, playlist)); return; }
                     toggle(a, cats.get(w), item, playlist);
                 })
                 .setNegativeButton("Cancel", null).show();
+    }
+
+    /** "New channel group…": asks for a name, makes the group and puts this channel in it. */
+    static void addToNew(MainActivity a, JSONObject item) {
+        String playlist = item.optString("playlist", "").isEmpty() ? a.library.activeId() : item.optString("playlist");
+        create(a, cat -> toggle(a, cat, item, playlist));
     }
 
     private static void toggle(MainActivity a, JSONObject cat, JSONObject item, String playlist) {
