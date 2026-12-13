@@ -29,10 +29,11 @@ final class FreeTvPicker {
 
     static void open(MainActivity activity, Runnable afterSave) {
         new Dialogs.Builder(activity).setTitle("Free Internet TV")
-                .setItems(new String[]{"U.S. Free TV (IPTV-org) — Save & load", "Worldwide Free TV (IPTV-org) — Save & load", "Browse countries and languages", "Free TV providers (official websites)"}, (d, which) -> {
+                .setItems(new String[]{"U.S. Free TV (IPTV-org) — Save & load", "Worldwide Free TV (IPTV-org) — Save & load", "Nexonic Verified TV — Save & load", "Browse countries and languages", "Free TV providers (official websites)"}, (d, which) -> {
                     if (which == 0) quickAdd(activity, afterSave, "U.S. Free TV", "https://iptv-org.github.io/iptv/countries/us.m3u");
                     else if (which == 1) quickAdd(activity, afterSave, "Worldwide Free TV", "https://iptv-org.github.io/iptv/index.m3u");
-                    else if (which == 2) loadCatalog(activity, afterSave); else showProviders(activity, afterSave);
+                    else if (which == 2) quickAdd(activity, afterSave, "Nexonic Verified TV", "https://nexonic-technologies.github.io/nexonic-iptv/playlists/verified.m3u");
+                    else if (which == 3) loadCatalog(activity, afterSave); else showProviders(activity, afterSave);
                 }).setNegativeButton("Cancel", null).show();
     }
 
