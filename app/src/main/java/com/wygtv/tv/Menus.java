@@ -68,6 +68,7 @@ final class Menus {
         a.homeTile("☰", "M3U link\nplaylist URL", tiles, () -> m3uForm(a, null));
         a.homeTile("▶", "IPTV-org\nGitHub playlist", tiles, () -> chooseIptvOrg(a));
         a.homeTile("▶", "Plex US\nLive TV playlist", tiles, () -> choosePlexUs(a));
+        a.homeTile("▶", "Nexonic\nLive TV playlist", tiles, () -> chooseNexonic(a));
         a.homeTile("📡", "HDHomeRun\nantenna TV tuner", tiles, () -> hdhrForm(a, null));
         a.homeTile("↺", "Restore\nfrom a backup", tiles, () -> Backup.restore(a));
         int tileTextSize = a.getResources().getConfiguration().screenWidthDp < 900 ? 16 : 20;
@@ -98,6 +99,7 @@ final class Menus {
         a.button("+  Add an M3U playlist link", list, () -> m3uForm(a, null));
         a.button("+  Add IPTV-org playlist (GitHub)", list, () -> chooseIptvOrg(a));
         a.button("+  Add Plex US playlist", list, () -> choosePlexUs(a));
+        a.button("+  Add Nexonic playlist", list, () -> chooseNexonic(a));
         (focus == null ? addX : focus).requestFocus();
     }
 
@@ -235,6 +237,21 @@ final class Menus {
     private static final String PLEX_US_URL =
             "https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/plex_us.m3u";
 
+    private static final String NEXONIC_URL =
+            "https://nexonic-technologies.github.io/nexonic-iptv/playlists/verified.m3u";
+
+    private static void chooseNexonic(MainActivity a) {
+        JSONArray playlists = a.library.all();
+        for (int i = 0; i < playlists.length(); i++) {
+            JSONObject playlist = playlists.optJSONObject(i);
+            if (playlist != null && NEXONIC_URL.equals(playlist.optString("url"))) {
+                playlistActions(a, playlist);
+                return;
+            }
+        }
+        m3uForm(a, null, NEXONIC_URL);
+    }
+
     private static void choosePlexUs(MainActivity a) {
         JSONArray playlists = a.library.all();
         for (int i = 0; i < playlists.length(); i++) {
@@ -263,19 +280,20 @@ final class Menus {
 
     private static void m3uForm(MainActivity a, JSONObject existing, String presetUrl) {
         boolean plexPreset = PLEX_US_URL.equals(presetUrl);
-        boolean iptvOrgPreset = presetUrl != null && !plexPreset;
+        boolean nexonicPreset = NEXONIC_URL.equals(presetUrl);
+        boolean iptvOrgPreset = presetUrl != null && !plexPreset && !nexonicPreset;
         a.mode = "login";
-        a.shell(plexPreset ? "ADD PLEX US PLAYLIST" : iptvOrgPreset ? "ADD IPTV-ORG PLAYLIST" : existing == null ? "ADD M3U PLAYLIST" : "EDIT PLAYLIST");
+        a.shell(plexPreset ? "ADD PLEX US PLAYLIST" : nexonicPreset ? "ADD NEXONIC PLAYLIST" : iptvOrgPreset ? "ADD IPTV-ORG PLAYLIST" : existing == null ? "ADD M3U PLAYLIST" : "EDIT PLAYLIST");
         LinearLayout form = column(a);
         form.setPadding(a.dp(80), a.dp(4), a.dp(80), 0);
-        EditText title = a.field(form, "Playlist name (e.g. Free channels)", plexPreset ? "Plex US" : iptvOrgPreset ? (presetUrl.endsWith("/us.m3u") ? "Free TV • United States" : "IPTV-org") : existing == null ? "" : existing.optString("title"));
+        EditText title = a.field(form, "Playlist name (e.g. Free channels)", plexPreset ? "Plex US" : nexonicPreset ? "Nexonic Verified TV" : iptvOrgPreset ? (presetUrl.endsWith("/us.m3u") ? "Free TV • United States" : "IPTV-org") : existing == null ? "" : existing.optString("title"));
         EditText url = a.field(form, "M3U / M3U8 link (http://…)", presetUrl != null ? presetUrl : existing == null ? "" : existing.optString("url"));
         url.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         EditText epg = a.field(form, iptvOrgPreset
                 ? "EPG URL (XMLTV, optional)"
                 : "TV guide (XMLTV) link, optional: leave empty to use the playlist's own",
                 existing == null ? "" : existing.optString("epg"));
-        note(a, form, plexPreset ? "This third-party playlist is downloaded when you save. Leave the guide link blank to use its included guide."
+        note(a, form, (plexPreset || nexonicPreset) ? "This third-party playlist is downloaded when you save. Leave the guide link blank to use its included guide."
                 : iptvOrgPreset ? "For programme listings, enter an XMLTV guide URL with channel IDs that match this playlist."
                 : "M3U playlists give you Live TV, grouped the way the playlist groups them.");
         a.button("Save & load", form, () -> {
@@ -485,6 +503,7 @@ final class Menus {
         switch (settingsPage) {
         case "Manage playlists": {
             row(a, list, "IPTV-org playlists", "Choose Free TV by country or language", () -> chooseIptvOrg(a));
+            row(a, list, "Nexonic playlist", "Add or manage Nexonic Verified TV", () -> chooseNexonic(a));
             row(a, list, "Manage playlists", (active == null ? "none" : "Watching " + active.optString("title") + "  (" + (a.library.activeIsHdhr() ? "HDHomeRun" : m3u ? "M3U" : "Xtream Codes") + ")") + "  •  press OK to add, edit, refresh or delete playlists", () -> a.playlists());
             java.util.List<JSONObject> tuners = Antenna.tuners(a);
             row(a, list, "HDHomeRun antenna TV", tuners.isEmpty()
