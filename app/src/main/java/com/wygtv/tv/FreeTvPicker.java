@@ -28,6 +28,26 @@ final class FreeTvPicker {
     }
 
     static void open(MainActivity activity, Runnable afterSave) {
+        new Dialogs.Builder(activity).setTitle("Free Internet TV")
+                .setItems(new String[]{"Browse free M3U playlists", "Free TV providers (official websites)"}, (d, which) -> {
+                    if (which == 0) loadCatalog(activity, afterSave); else showProviders(activity, afterSave);
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    private static void showProviders(MainActivity activity, Runnable afterSave) {
+        String[] names = {"Plex Live TV", "Pluto TV", "Samsung TV Plus", "Roku Channel", "Xumo Play", "Sling Freestream", "Tubi", "LG Channels", "DistroTV", "Local Now", "Zeam", "STIRR", "ViX"};
+        String[] urls = {"https://www.plex.tv/watch-free/", "https://pluto.tv/", "https://www.samsungtvplus.com/", "https://therokuchannel.roku.com/", "https://play.xumo.com/", "https://www.sling.com/freestream", "https://tubitv.com/", "https://www.lgchannels.com/", "https://www.distro.tv/", "https://localnow.com/", "https://zeam.com/", "https://stirr.com/", "https://vix.com/"};
+        new Dialogs.Builder(activity).setTitle("Free TV providers • external websites")
+                .setItems(names, (d, which) -> {
+                    try {
+                        activity.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(urls[which])));
+                    } catch (android.content.ActivityNotFoundException e) {
+                        new Dialogs.Builder(activity).setTitle(names[which]).setMessage("Open this address on a device with a web browser:\n" + urls[which]).setPositiveButton("OK", null).show();
+                    }
+                }).setNegativeButton("Back", (d, which) -> open(activity, afterSave)).show();
+    }
+
+    private static void loadCatalog(MainActivity activity, Runnable afterSave) {
         int screen = activity.screenGeneration;
         AlertDialog loading = new Dialogs.Builder(activity).setTitle("Free TV playlists")
                 .setMessage("Loading countries and languages from iptv-org…")
@@ -47,7 +67,7 @@ final class FreeTvPicker {
                 if (catalog.isEmpty()) {
                     new Dialogs.Builder(activity).setTitle("Couldn’t load Free TV playlists")
                             .setMessage("Check your connection and try again. Your saved playlists are still available.")
-                            .setPositiveButton("Retry", (dialog, which) -> open(activity, afterSave))
+                            .setPositiveButton("Retry", (dialog, which) -> loadCatalog(activity, afterSave))
                             .setNegativeButton("Back", null).show();
                     return;
                 }
