@@ -45,6 +45,6 @@ jobs:
           fi
           # Same APK under the old name too, so the old WygIPTV links and Downloader code keep working.
           cp dist/wygfreetv.apk dist/wygiptv.apk
-          gh release create "$TAG" dist/wygfreetv.apk dist/wygiptv.apk \
+          gh release create "$TAG" dist/wygfreetv.apk dist/wygiptv.apk dist/version.json \
             --target "$release_sha" --title "WygFreeTv $version" \
             --notes "Android TV APK from [verified build](https://github.com/$GH_REPO/actions/runs/$RUN_ID)."

@@ -62,8 +62,9 @@ jobs:
           cp app/build/outputs/apk/debug/*.apk dist/wygfreetv.apk
           signer=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs dist/wygfreetv.apk)
           grep -Fxq 'Signer #1 certificate SHA-256 digest: dbec086903c48caec622ad03533993d1465501ca85a665fcd0f85f381ed6b705' <<< "$signer"
-          # WygTV's in-app updater reads this to know whether a newer build exists.
-          echo "{\"versionCode\": ${GITHUB_RUN_NUMBER}, \"versionName\": \"1.0.146-${GITHUB_RUN_NUMBER}\"}" > dist/version.json
+          # WygFreeTv's in-app updater reads this (via wyglaf.com/wygfreetv/version.json) to know whether a newer build exists.
+          sha=$(sha256sum dist/wygfreetv.apk | cut -d' ' -f1)
+          echo "{\"versionCode\": ${GITHUB_RUN_NUMBER}, \"versionName\": \"1.0.146-${GITHUB_RUN_NUMBER}\", \"sha256\": \"${sha}\"}" > dist/version.json
           cat dist/version.json
 
       - name: Upload APK

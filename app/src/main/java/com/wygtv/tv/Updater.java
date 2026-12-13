@@ -22,8 +22,8 @@ import java.net.URL;
 
 /** In-app updates are available when a device-accessible release URL is configured. */
 final class Updater {
-    // The update page keeps its old WygIPTV address and file name (wygiptv.apk) so copies already installed still find updates.
-    static final String RELEASE = "https://wygiptv-guide.inwardgrebe17.chatgpt.site/";
+    /** WygFreeTv's home on wyglaf.com: version.json and wygfreetv.apk there always come from the newest GitHub release. */
+    static final String RELEASE = "https://wyglaf.com/wygfreetv/";
     static final String PREF_AUTO = "update_check_startup";
 
     private Updater() { }
@@ -80,7 +80,7 @@ final class Updater {
             try {
                 apk.getParentFile().mkdirs();
                 java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
-                HttpURLConnection c = open(RELEASE + "wygiptv.apk?v=" + code);
+                HttpURLConnection c = open(RELEASE + "wygfreetv.apk?v=" + code);
                 int total = c.getContentLength();
                 try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(apk)) {
                     byte[] buf = new byte[64 * 1024];
