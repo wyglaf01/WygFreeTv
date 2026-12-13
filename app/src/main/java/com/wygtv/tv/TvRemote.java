@@ -200,11 +200,13 @@ final class TvRemote {
                 return isLive();
             case KeyEvent.KEYCODE_DPAD_DOWN:
                 if (controls) return false;
+                // Live TV: Up/Down change channel (OK opens the player bar). Movies and series: Down opens the bar.
+                if (isLive()) { if (down) zap(-1); return true; }
                 if (!down) showPlayerBar();
                 return true;
             case KeyEvent.KEYCODE_DPAD_UP:
                 if (!isLive() || controls) return false;
-                if (down) zap(key == KeyEvent.KEYCODE_DPAD_UP ? 1 : -1);
+                if (down) zap(1);
                 return true;
             case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER:

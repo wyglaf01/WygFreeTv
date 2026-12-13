@@ -52,6 +52,8 @@ final class TvGuide {
     private final Set<String> requested = new HashSet<>();
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final SparseArray<LinearLayout> rowCells = new SparseArray<>();
+    /** Each row's favorite star, so the long-press menu can update it. */
+    private final SparseArray<TextView> stars = new SparseArray<>();
     private final SparseArray<TextView> rowNames = new SparseArray<>();
 
     private long winStart;
@@ -285,6 +287,7 @@ final class TvGuide {
         rebuilding = true;
         rows.removeAllViews();
         rowCells.clear();
+        stars.clear();
         rowNames.clear();
         int total = channels.length();
         int from = page * PAGE, to = Math.min(total, from + PAGE);
@@ -334,13 +337,9 @@ final class TvGuide {
             star.setBackground(rowBg(f));
             star.setTextColor(f ? Theme.INK : a.isFavoriteIn(pre, "live", sid) ? Theme.ACCENT : Theme.MUTED);
         });
-        star.setOnClickListener(v -> {
-            String ext = ch.optString("container_extension", "ts");
-            boolean added = a.toggleFavoriteIn(pre, "live", sid, chName, ext.isEmpty() ? "ts" : ext);
-            star.setText(added ? "★" : "☆");
-            if (!star.hasFocus()) star.setTextColor(added ? Theme.ACCENT : Theme.MUTED);
-            android.widget.Toast.makeText(a, added ? "★ Added to Favorites" : "Removed from Favorites", android.widget.Toast.LENGTH_SHORT).show();
-        });
+        star.setOnClickListener(v -> toggleFavorite(i));
+        star.setOnLongClickListener(v -> { channelOptions(i); return true; });
+        stars.put(i, star);
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(a.dp(36), -1);
         sp.setMargins(0, a.dp(2), a.dp(4), a.dp(2));
         row.addView(star, sp);
@@ -437,6 +436,8 @@ final class TvGuide {
             if (focused && !rebuilding) onCellFocused(row, c);
         });
         v.setOnClickListener(view -> playFullScreen(row));
+        // Long-press OK: the channel's options (favorites, channel groups).
+        v.setOnLongClickListener(view -> { channelOptions(row); return true; });
         v.setOnKeyListener((view, key, e) -> {
             if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
             if (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN) {
@@ -708,6 +709,39 @@ final class TvGuide {
             preview = null;
         }
         previewId = null;
+    }
+
+    /** Adds or removes the row's channel from Favorites (in its own playlist) and updates its star. */
+    private void toggleFavorite(int row) {
+        JSONObject ch = channels.optJSONObject(row);
+        if (ch == null) return;
+        String ext = ch.optString("container_extension", "ts");
+        boolean added = a.toggleFavoriteIn(prefixOf(row), "live", ch.optString("stream_id"), ch.optString("name", "Channel"), ext.isEmpty() ? "ts" : ext);
+        TextView star = stars.get(row);
+        if (star != null) {
+            star.setText(added ? "★" : "☆");
+            if (!star.hasFocus()) star.setTextColor(added ? Theme.ACCENT : Theme.MUTED);
+        }
+        android.widget.Toast.makeText(a, added ? "★ Added to Favorites" : "Removed from Favorites", android.widget.Toast.LENGTH_SHORT).show();
+    }
+
+    /** Long-press OK on a channel in the guide: Watch, Add to (or Remove from) Favorites, Add to channel group. */
+    private void channelOptions(int row) {
+        JSONObject ch = channels.optJSONObject(row);
+        if (ch == null) return;
+        boolean fav = a.isFavoriteIn(prefixOf(row), "live", ch.optString("stream_id"));
+        JSONObject item = ch;
+        if (ch.optString("playlist").isEmpty()) {
+            try { item = new JSONObject(ch.toString()).put("playlist", a.library.activeId()); } catch (org.json.JSONException ignored) { }
+        }
+        final JSONObject forGroup = item;
+        new Dialogs.Builder(a).setTitle(ch.optString("name", "Channel"))
+                .setItems(new String[]{"Watch", fav ? "Remove from Favorites" : "Add to Favorites", "Add to channel group…", "Close"}, (d, w) -> {
+                    if (w == 0) playFullScreen(row);
+                    else if (w == 1) toggleFavorite(row);
+                    else if (w == 2) VirtualCategories.addDialog(a, forGroup);
+                })
+                .show();
     }
 
     private void playFullScreen(int row) {

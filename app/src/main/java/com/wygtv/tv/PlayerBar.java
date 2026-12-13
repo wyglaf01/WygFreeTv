@@ -26,7 +26,7 @@ import java.util.List;
 
 /**
  * The player's options bar: a row of metal-plate buttons along the bottom of the picture while something plays,
- * opened with D-pad Down (the layout idea comes from VesperTV's TV options row; this is WygTV's own code).
+ * opened with OK (or D-pad Down for movies and series; on live TV Up/Down change channel) (the layout idea comes from VesperTV's TV options row; this is WygTV's own code).
  *
  * Above the row a status line shows what is playing (with LIVE for channels, or the time played for movies and
  * episodes) and the clock. The row has three parts: what-to-watch buttons on the left, the transport in the
