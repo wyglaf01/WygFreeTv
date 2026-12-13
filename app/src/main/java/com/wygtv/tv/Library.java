@@ -139,7 +139,23 @@ final class Library {
             l.put(p);
             saveAll(l);
             activate(p);
-        } else saveAll(l);
+        } else {
+            // Run only when migrating a genuinely new install. Once the playlist
+            // store exists, deleting the starter must not bring it back.
+            if (!prefs.contains("favorites_migrated")) {
+                JSONObject plex = newPlaylist(M3U);
+                try {
+                    plex.put("title", "Plex US");
+                    plex.put("url", "https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/plex_us.m3u");
+                    plex.put("epg", ""); // Use the playlist's guide URL.
+                } catch (JSONException ignored) { }
+                l.put(plex);
+                saveAll(l);
+                activate(plex);
+            } else {
+                saveAll(l);
+            }
+        }
     }
 
     boolean activeIsM3u() { return M3U.equals(prefs.getString("type", "")); }
