@@ -14,7 +14,7 @@ public class UpdaterTest {
     }
 
     @Test public void signatureClashSaysToReinstallOnce() {
-        assertTrue(Updater.failureText(android.content.pm.PackageInstaller.STATUS_FAILURE_CONFLICT, null).contains("uninstall WygIPTV once"));
+        assertTrue(Updater.failureText(android.content.pm.PackageInstaller.STATUS_FAILURE_CONFLICT, null).contains("uninstall WygFreeTv once"));
         assertEquals("The update didn't install: bad file", Updater.failureText(android.content.pm.PackageInstaller.STATUS_FAILURE, "bad file"));
     }
 }
