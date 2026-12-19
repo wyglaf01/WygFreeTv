@@ -12,6 +12,13 @@ public class ThemeTest {
         assertFalse(Theme.steampunk());
         assertEquals(Theme.KEYS.length, Theme.LABELS.length);
     }
+    @Test public void removedThemesFallBackToPlanetHorizon() {
+        for (String k : new String[]{"royal", "blue", "cyan", "brown", "gold", "green"}) {
+            Theme.apply(k);
+            assertEquals("planet", Theme.key);
+        }
+        assertEquals(2, Theme.KEYS.length);
+    }
     @Test public void alphaAndMix() {
         assertEquals(0x80123456, Theme.alpha(0xff123456, 0x80));
         assertEquals(0xff000000, Theme.mix(0xff000000, 0xffffffff, 0f));
