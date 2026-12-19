@@ -7,11 +7,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.LruCache;
 import android.view.Gravity;
-import android.view.View;
-import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -21,15 +18,12 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The movie / series details screen: poster, backdrop, year, runtime, rating, age rating, genres, plot, director and
- * cast, with Play (or Episodes), Favorite and My List. It shows the list's own info at once, then the provider's
- * get_vod_info / get_series_info, then TMDb's when a key is set (see {@link Tmdb}).
+ * The movie / series page: poster and title with Play (or Episodes), Favorite and My List. It shows the list's own
+ * poster at once, then the provider's (from get_vod_info / get_series_info) when that answers.
  */
 final class Details {
     private static final ExecutorService POOL = Executors.newFixedThreadPool(3);
@@ -57,16 +51,9 @@ final class Details {
         a.shell(series ? "SERIES" : "MOVIES");
         final int generation = a.screenGeneration;
 
-        FrameLayout stage = new FrameLayout(a);
-        a.body.addView(stage, new LinearLayout.LayoutParams(0, -1, 1));
-        ImageView backdrop = new ImageView(a);
-        backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        backdrop.setAlpha(.28f);
-        stage.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
-
         LinearLayout row = new LinearLayout(a);
         row.setPadding(a.dp(12), a.dp(4), a.dp(12), 0);
-        stage.addView(row, new FrameLayout.LayoutParams(-1, -1));
+        a.body.addView(row, new LinearLayout.LayoutParams(0, -1, 1));
         ImageView poster = new ImageView(a);
         poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
         poster.setBackground(a.bg(a.PANEL));
@@ -75,17 +62,12 @@ final class Details {
         plp.setMargins(0, a.dp(6), a.dp(28), 0);
         row.addView(poster, plp);
 
-        ScrollView sv = new ScrollView(a);
-        sv.setFillViewport(true);
-        row.addView(sv, new LinearLayout.LayoutParams(0, -1, 1));
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
-        sv.addView(col);
+        row.addView(col, new LinearLayout.LayoutParams(0, -1, 1));
 
         TextView title = text(a, col, 32, Theme.TEXT);
         title.setTypeface(null, Typeface.BOLD);
-        TextView facts = text(a, col, 17, Theme.MUTED);
-        TextView genres = text(a, col, 16, Theme.ACCENT);
 
         LinearLayout buttons = new LinearLayout(a);
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-2, -2);
@@ -109,78 +91,20 @@ final class Details {
             Toast.makeText(a, added ? "Added to My List" : "Removed from My List", Toast.LENGTH_SHORT).show();
         });
 
-        TextView tagline = text(a, col, 17, Theme.ACCENT);
-        tagline.setTypeface(null, Typeface.ITALIC);
-        TextView plot = text(a, col, 19, Theme.TEXT);
-        plot.setLineSpacing(0, 1.12f);
-        // Focusable so Down can scroll a long plot into view; Up goes back to the buttons.
-        plot.setFocusable(true);
-        plot.setPadding(a.dp(8), a.dp(6), a.dp(8), a.dp(6));
-        plot.setOnFocusChangeListener((v, f) -> plot.setBackgroundColor(f ? Theme.alpha(Theme.FOCUS, 0x40) : 0));
-        TextView director = text(a, col, 17, Theme.TEXT);
-        TextView cast = text(a, col, 17, Theme.TEXT);
-        TextView source = text(a, col, 13, Theme.HINT);
-        source.setPadding(a.dp(8), a.dp(14), a.dp(8), a.dp(10));
-
-        JSONObject[] provider = {Tmdb.fromProvider(item, null)};
-        Runnable[] render = new Runnable[1];
-        JSONObject[] shown = {provider[0]};
-        render[0] = () -> {
-            JSONObject m = shown[0];
-            title.setText(m.optString("title", name));
-            facts.setText(facts(m, series));
-            show(genres, m.optString("genres"));
-            show(tagline, m.optString("tagline"));
-            show(plot, m.optString("plot"));
-            plot.setFocusable(!m.optString("plot").isEmpty());
-            show(director, m.optString("director").isEmpty() ? "" : m.optString("director_label", "Director") + ":  " + m.optString("director"));
-            show(cast, m.optString("cast").isEmpty() ? "" : "Cast:  " + m.optString("cast"));
-            source.setText(sourceLine(a, m));
-            image(poster, m.optString("poster"), a.dp(220), generation, a);
-            image(backdrop, m.optString("backdrop"), a.dp(640), generation, a);
+        JSONObject[] shown = {ProviderInfo.fromProvider(item, null)};
+        Runnable render = () -> {
+            title.setText(shown[0].optString("title", name));
+            image(poster, shown[0].optString("poster"), a.dp(220), generation, a);
         };
-        render[0].run();
+        render.run();
         play.requestFocus();
 
         if (a.library.activeIsM3u()) return;
         a.apiQuiet((series ? "get_series_info&series_id=" : "get_vod_info&vod_id=") + a.enc(id), answer -> {
-            if (generation != a.screenGeneration) return;
-            if (answer != null) { provider[0] = Tmdb.fromProvider(item, answer); shown[0] = provider[0]; render[0].run(); }
-            if (!Tmdb.enabled(a)) return;
-            JSONObject p = provider[0];
-            POOL.execute(() -> {
-                JSONObject t = Tmdb.enrich(a, type, p, name);
-                UI.post(() -> {
-                    if (generation != a.screenGeneration || a.isFinishing()) return;
-                    if (t == null) { source.setText(sourceLine(a, shown[0]) + "  •  no TMDb match"); return; }
-                    shown[0] = t;
-                    render[0].run();
-                });
-            });
+            if (generation != a.screenGeneration || answer == null) return;
+            shown[0] = ProviderInfo.fromProvider(item, answer);
+            render.run();
         });
-    }
-
-    /** "2022  •  2h 56m  •  PG-13  •  ★ 7.7 TMDb  •  3 seasons" */
-    static String facts(JSONObject m, boolean series) {
-        List<String> parts = new ArrayList<>();
-        if (!m.optString("year").isEmpty()) parts.add(m.optString("year"));
-        int min = m.optInt("runtime", 0);
-        if (min > 0) parts.add((series ? "~" : "") + (min >= 60 ? min / 60 + "h " + (min % 60 > 0 ? min % 60 + "m" : "") : min + "m").trim());
-        if (!m.optString("cert").isEmpty()) parts.add(m.optString("cert"));
-        if (!m.optString("imdb_rating").isEmpty()) parts.add("★ " + m.optString("imdb_rating") + " IMDb");
-        else if (!m.optString("rating").isEmpty()) parts.add("★ " + m.optString("rating") + ("TMDb".equals(m.optString("rating_source")) ? " TMDb" : ""));
-        if (!m.optString("rt").isEmpty()) parts.add("Rotten Tomatoes " + m.optString("rt"));
-        if (!m.optString("metascore").isEmpty()) parts.add("Metacritic " + m.optString("metascore"));
-        int seasons = m.optInt("seasons", 0);
-        if (series && seasons > 0) parts.add(seasons + (seasons == 1 ? " season" : " seasons"));
-        return android.text.TextUtils.join("   •   ", parts);
-    }
-
-    private static String sourceLine(MainActivity a, JSONObject m) {
-        boolean tmdb = "TMDb".equals(m.optString("source")), omdb = m.has("omdb");
-        if (tmdb || omdb) return "Details from " + (tmdb ? "TMDb" : "") + (tmdb && omdb ? ", " : "") + (omdb ? "OMDb (IMDb ratings)" : "") + " and your provider.";
-        if (!Tmdb.enabled(a)) return "Details from your provider.  Add a free TMDb or OMDb API key in Settings for posters, plots, cast and IMDb ratings.";
-        return "Details from your provider.";
     }
 
     private static String favLabel(MainActivity a, String type, String id) { return a.isFavorite(type, id) ? "★  Favorite" : "☆  Add Favorite"; }
@@ -205,11 +129,6 @@ final class Details {
         t.setPadding(a.dp(8), a.dp(3), a.dp(8), a.dp(3));
         parent.addView(t, new LinearLayout.LayoutParams(-1, -2));
         return t;
-    }
-
-    private static void show(TextView t, String s) {
-        t.setText(s);
-        t.setVisibility(s == null || s.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     // ------------------------------------------------------------------ images
