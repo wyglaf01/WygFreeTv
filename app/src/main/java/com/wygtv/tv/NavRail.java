@@ -56,15 +56,6 @@ final class NavRail {
         rail.setPadding(a.dp(8), a.dp(16), a.dp(8), a.dp(12));
         rail.setBackground(background(false));
         boolean m3u = a.library.activeIsM3u();
-        if (a.liveOnly()) {
-            // Live TV only (Settings → App mode): the guide is the main screen, plus Live TV and Settings.
-            add("▦", "TV Guide", "guide", current, () -> a.openGuide(null));
-            add("▣", "Live TV", "live", current, () -> a.browse("live"));
-            add("⌕", "Search channels", "search", current, () -> a.searchLive());
-            rail.addView(new View(a), new LinearLayout.LayoutParams(-1, 0, 1));
-            add("⚙", "Settings", "settings", current, () -> a.settings());
-            return;
-        }
         add("⌂", "Home", "home", current, () -> a.home());
         add("▣", "Live TV", "live", current, () -> a.browse("live"));
         add("▦", "TV Guide", "guide", current, () -> a.openGuide(null));
