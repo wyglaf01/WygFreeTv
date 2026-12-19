@@ -51,7 +51,7 @@ final class LiveMenu {
         tier = TOP;
         picks.clear();
         a.side.removeAllViews();
-        a.button(a.liveOnly() ? "← TV Guide" : "← Home", a.side, a::home);
+        a.button("← Home", a.side, a::home);
         pick(a, "★ Favorites", "fav");
         a.sideFixed = 1;
         a.button("⌕ Search", a.side, a::searchLive);

@@ -53,7 +53,7 @@ public class BackupTest {
 
     @Test public void summaryCountsWhatIsInside() throws Exception {
         String s = Backup.summary(Backup.export(sample()).getJSONObject("prefs"));
-        assertEquals("2 playlists, 2 favorites, 1 own category, 2 in My List, 3 hidden items and all settings (theme, app mode, start-up, TV guide choice)", s);
+        assertEquals("2 playlists, 2 favorites, 1 own category, 2 in My List, 3 hidden items and all settings (theme, start-up, TV guide choice)", s);
     }
 
     @Test public void badBackupChangesNothing() throws Exception {

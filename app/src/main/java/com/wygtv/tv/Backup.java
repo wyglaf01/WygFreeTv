@@ -33,7 +33,7 @@ import java.util.Set;
 /**
  * Settings → Back up / Restore. A backup is one JSON file, "WygTV-backup-YYYY-MM-DD_HH-MM.json", holding every
  * saved preference: playlists, favorites (every playlist), your own Live TV categories, My List, hidden items,
- * Recently watched and all settings (theme, app mode, start-up, guide choice). It is written to Download/WygTV
+ * Recently watched and all settings (theme, start-up, guide choice). It is written to Download/WygTV
  * (so it can be copied off the TV) and also kept inside the app.
  */
 final class Backup {
@@ -158,7 +158,7 @@ final class Backup {
 
     /**
      * What a backup holds, counted from its saved values, e.g. "2 playlists, 14 favorites, 3 of your categories,
-     * 5 in My List, 7 hidden items and all settings (theme, app mode, start-up, TV guide choice)".
+     * 5 in My List, 7 hidden items and all settings (theme, start-up, TV guide choice)".
      */
     static String summary(JSONObject values) {
         int playlists = arrayLength(values, "playlists"), categories = arrayLength(values, "virtual_categories"), favorites = 0, myList = 0, hidden = 0;
@@ -176,7 +176,7 @@ final class Backup {
         return count(playlists, "playlist", "playlists") + ", " + count(favorites, "favorite", "favorites") + ", "
                 + count(categories, "own category", "own categories") + ", "
                 + myList + " in My List, " + count(hidden, "hidden item", "hidden items")
-                + " and all settings (theme, app mode, start-up, TV guide choice)";
+                + " and all settings (theme, start-up, TV guide choice)";
     }
 
     private static String count(int n, String one, String many) { return n + " " + (n == 1 ? one : many); }
