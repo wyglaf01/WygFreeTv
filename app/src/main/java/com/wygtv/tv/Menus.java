@@ -27,9 +27,6 @@ final class Menus {
 
     static final String[] START_KEYS = {"home", "live", "guide", "last", "favorites", "recent"};
     static final String[] START_LABELS = {"Home", "Live TV", "TV Guide", "Last channel watched (CH+/CH- go through Favorites)", "Favorites", "Recently watched"};
-    /** In Live TV only mode the app starts on the guide or straight on the last channel. */
-    static final String[] START_KEYS_LIVE = {"guide", "last"};
-    static final String[] START_LABELS_LIVE = {"TV Guide", "Last channel watched (CH+/CH- go through Favorites)"};
     static final String[] FORMAT_KEYS = {"auto", "ts", "m3u8"};
     static final String[] FORMAT_LABELS = {"Automatic (provider default)", "MPEG-TS (.ts)", "HLS (.m3u8)"};
 
@@ -498,7 +495,7 @@ final class Menus {
         a.mode = "settings";
         a.shell(settingsPage.isEmpty() ? "SETTINGS" : "SETTINGS  •  " + settingsPage);
         LinearLayout list = column(a);
-        boolean m3u = a.library.activeIsM3u(), liveOnly = a.liveOnly();
+        boolean m3u = a.library.activeIsM3u();
         JSONObject active = a.library.find(a.library.activeId());
         switch (settingsPage) {
         case "Manage playlists": {
@@ -570,19 +567,13 @@ final class Menus {
                 settings(a, subsLiveRow);
             });
             final int subsVodRow = list.getChildCount();
-            if (!liveOnly) row(a, list, "Subtitles for Movies and Series", onOff(Subtitles.defaultOn(a.prefs, false)) + "  •  press OK to switch. In the player, MENU > Subtitles picks a language", () -> {
+            row(a, list, "Subtitles for Movies and Series", onOff(Subtitles.defaultOn(a.prefs, false)) + "  •  press OK to switch. In the player, MENU > Subtitles picks a language", () -> {
                 a.prefs.edit().putBoolean(Subtitles.PREF_VOD, !Subtitles.defaultOn(a.prefs, false)).apply();
                 settings(a, subsVodRow);
             });
             break;
         }
         case "Appearance": {
-            final int modeRow = list.getChildCount();
-            row(a, list, "App mode", liveOnly ? "Live TV only  •  opens on the TV guide; press OK for the full app" : "Full  •  press OK for Live TV only (opens on the TV guide, hides Movies and Series)", () -> {
-                a.prefs.edit().putBoolean("live_only", !a.liveOnly()).apply();
-                Toast.makeText(a, a.liveOnly() ? "Live TV only. Settings stays in the side menu to switch back." : "Full app is back.", Toast.LENGTH_LONG).show();
-                settings(a, modeRow);
-            });
             final int themeRow = list.getChildCount();
             row(a, list, "Theme", Theme.LABELS[Theme.indexOf(a.prefs.getString("theme", Theme.DEFAULT))], () ->
                     choose(a, "Theme", Theme.LABELS, Theme.indexOf(a.prefs.getString("theme", Theme.DEFAULT)), i -> {
@@ -591,10 +582,9 @@ final class Menus {
                         settings(a, themeRow);
                     }));
             final int startRow = list.getChildCount();
-            final String[] startKeys = liveOnly ? START_KEYS_LIVE : START_KEYS, startLabels = liveOnly ? START_LABELS_LIVE : START_LABELS;
-            row(a, list, "Open at start-up", startLabels[indexOf(startKeys, a.prefs.getString("start_screen", "home"))], () ->
-                    choose(a, "Open at start-up", startLabels, indexOf(startKeys, a.prefs.getString("start_screen", "home")), i -> {
-                        a.prefs.edit().putString("start_screen", startKeys[i]).apply();
+            row(a, list, "Open at start-up", START_LABELS[indexOf(START_KEYS, a.prefs.getString("start_screen", "home"))], () ->
+                    choose(a, "Open at start-up", START_LABELS, indexOf(START_KEYS, a.prefs.getString("start_screen", "home")), i -> {
+                        a.prefs.edit().putString("start_screen", START_KEYS[i]).apply();
                         settings(a, startRow);
                     }));
             final int guideRowsRow = list.getChildCount();
@@ -608,7 +598,7 @@ final class Menus {
         }
         case "Manage app": {
             row(a, list, "Check for updates", "WygFreeTv " + Updater.installedName(a) + "  •  press OK to look for a newer version and install it over this one", () -> Updater.check(a, true));
-            groupRow(a, list, "Appearance", "Theme, app mode, start-up screen and guide rows");
+            groupRow(a, list, "Appearance", "Theme, start-up screen and guide rows");
             final int recentRow = list.getChildCount();
             int recent = a.library.recent().length();
             row(a, list, "Recently watched", recent == 0 ? "empty" : recent + " items  •  press OK to clear", () -> {
