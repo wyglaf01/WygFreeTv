@@ -1,8 +1,5 @@
 package com.wygtv.tv;
 
-import android.graphics.Typeface;
-import android.os.Handler;
-import android.os.Looper;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
@@ -16,22 +13,11 @@ import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-
 /**
- * Movies and Series as a poster grid: each tile has the poster, title, year and rating (series: where you
- * stopped). Above the grid an info panel shows the focused title's details: year, runtime, rating, genres and plot,
- * first from the list, then from the provider's get_vod_info / get_series_info, then TMDb when a key is set.
+ * Movies and Series as a poster grid: each tile has the poster, title and year (series: where you stopped).
  */
 final class PosterGrid {
     static final int PAGE = 60, COLUMNS = 5;
-    private static final Handler UI = new Handler(Looper.getMainLooper());
-    private static final ExecutorService POOL = Executors.newFixedThreadPool(2);
-    /** Details already fetched this session, by playlist + type + id. */
-    private static final Map<String, JSONObject> META = new HashMap<>();
 
     private PosterGrid() { }
 
@@ -40,7 +26,7 @@ final class PosterGrid {
         showIn(a, a.detail, a.items, true);
     }
 
-    /** The info panel and poster grid for these items, added to box (the right-hand pane, or under the search bar). */
+    /** The poster grid for these items, added to box (the right-hand pane, or under the search bar). */
     static void showIn(MainActivity a, LinearLayout box, JSONArray items, boolean takeFocus) {
         boolean series = a.mode.equals("series");
         String type = a.mode, key = series ? "series_id" : "stream_id";
@@ -54,17 +40,13 @@ final class PosterGrid {
         }
         final int generation = a.screenGeneration, list = a.listGeneration;
 
-        // Info panel for the focused title.
-        LinearLayout info = new LinearLayout(a);
-        info.setOrientation(LinearLayout.VERTICAL);
-        info.setPadding(a.dp(10), 0, a.dp(10), a.dp(6));
-        box.addView(info, new LinearLayout.LayoutParams(-1, a.dp(150)));
-        TextView title = line(a, info, 24, Theme.TEXT, 1);
-        title.setTypeface(null, Typeface.BOLD);
-        TextView facts = line(a, info, 15, Theme.ACCENT, 1);
-        TextView plot = line(a, info, 15, Theme.MUTED, 4);
-        title.setText(items.length() == 0 ? "Nothing here yet" : series ? "Series" : "Movies");
-        facts.setText(items.length() == 0 ? "" : items.length() + (series ? " series" : " movies") + "  •  scroll with the arrows, press OK on a poster for details");
+        if (items.length() == 0) {
+            TextView empty = a.label("Nothing here yet", 24);
+            empty.setTextColor(Theme.MUTED);
+            empty.setGravity(Gravity.START);
+            empty.setPadding(a.dp(10), 0, a.dp(10), a.dp(6));
+            box.addView(empty, new LinearLayout.LayoutParams(-1, -2));
+        }
 
         ScrollView sv = new ScrollView(a);
         sv.setSmoothScrollingEnabled(true);
@@ -74,8 +56,6 @@ final class PosterGrid {
         grid.setPadding(0, a.dp(4), 0, a.dp(12));
         sv.addView(grid);
 
-        Runnable[] pending = new Runnable[1];
-        String[] focused = new String[1];
         int[] shown = {0};
         Runnable[] more = new Runnable[1];
         View[] resumeTile = new View[1];
@@ -99,11 +79,7 @@ final class PosterGrid {
                     v.setBackground(a.bg(f ? Theme.FOCUS : a.PANEL));
                     v.setElevation(f ? a.dp(6) : 0);
                     if (!f) return;
-                    focused[0] = id;
                     if (index >= shown[0] - COLUMNS * 2 && shown[0] < items.length() && list == a.listGeneration) more[0].run();
-                    if (pending[0] != null) UI.removeCallbacks(pending[0]);
-                    pending[0] = () -> describe(a, type, it, id, title, facts, plot, focused, generation, list);
-                    UI.postDelayed(pending[0], 220);
                 });
                 if (a.resumeStreamId != null && a.resumeStreamId.equals(id)) resumeTile[0] = tile;
             }
@@ -134,7 +110,7 @@ final class PosterGrid {
         lp.setMargins(a.dp(5), a.dp(6), a.dp(5), a.dp(6));
         row.addView(t, lp);
 
-        JSONObject m = Tmdb.fromProvider(item, null);
+        JSONObject m = ProviderInfo.fromProvider(item, null);
         String name = m.optString("title", item.optString("name", "Untitled"));
         FrameLayout art = new FrameLayout(a);
         t.addView(art, new LinearLayout.LayoutParams(-1, a.dp(168)));
@@ -155,12 +131,7 @@ final class PosterGrid {
         label.setPadding(a.dp(2), a.dp(5), a.dp(2), 0);
         t.addView(label, new LinearLayout.LayoutParams(-1, -2));
         String sub = series ? Watch.summary(Watch.load(a, id)) : "";
-        if (sub.isEmpty()) {
-            StringBuilder b = new StringBuilder();
-            if (!m.optString("year").isEmpty()) b.append(m.optString("year"));
-            if (!m.optString("rating").isEmpty()) b.append(b.length() > 0 ? "   ★ " : "★ ").append(m.optString("rating"));
-            sub = b.toString();
-        } else sub = "▶ " + sub;
+        sub = sub.isEmpty() ? m.optString("year") : "▶ " + sub;
         TextView under = a.label(sub.isEmpty() ? " " : sub, 12);
         under.setTextColor(Theme.MUTED);
         under.setSingleLine(true);
@@ -178,52 +149,4 @@ final class PosterGrid {
         });
         return t;
     }
-
-    /** Fills the info panel for the focused title: list data now, provider and TMDb details as they arrive. */
-    private static void describe(MainActivity a, String type, JSONObject item, String id, TextView title, TextView facts, TextView plot,
-                                 String[] focused, int generation, int list) {
-        boolean series = type.equals("series");
-        String cacheKey = a.accountPrefix() + type + id;
-        Runnable[] render = new Runnable[1];
-        JSONObject[] meta = {META.containsKey(cacheKey) ? META.get(cacheKey) : Tmdb.fromProvider(item, null)};
-        render[0] = () -> {
-            if (generation != a.screenGeneration || list != a.listGeneration || !id.equals(focused[0])) return;
-            JSONObject m = meta[0];
-            title.setText(m.optString("title", item.optString("name")));
-            String f = Details.facts(m, series), g = m.optString("genres");
-            if (series) { String w = Watch.summary(Watch.load(a, id)); if (!w.isEmpty()) f = f + (f.isEmpty() ? "" : "   •   ") + "▶ " + w; }
-            facts.setText(g.isEmpty() ? f : f.isEmpty() ? g : f + "   •   " + g);
-            String p = m.optString("plot");
-            plot.setText(p.isEmpty() ? (m.has("source") || m.has("fetched") ? "No description." : "") : p);
-        };
-        render[0].run();
-        if (META.containsKey(cacheKey) || a.library.activeIsM3u()) return;
-        a.apiQuiet((series ? "get_series_info&series_id=" : "get_vod_info&vod_id=") + a.enc(id), answer -> {
-            JSONObject provider = Tmdb.fromProvider(item, answer);
-            try { provider.put("fetched", true); } catch (Exception ignored) { }
-            meta[0] = provider;
-            if (!Tmdb.enabled(a)) { META.put(cacheKey, provider); render[0].run(); return; }
-            render[0].run();
-            POOL.execute(() -> {
-                JSONObject t = Tmdb.enrich(a, type, provider, item.optString("name"));
-                UI.post(() -> {
-                    meta[0] = t == null ? provider : t;
-                    META.put(cacheKey, meta[0]);
-                    render[0].run();
-                });
-            });
-        });
-    }
-
-    private static TextView line(MainActivity a, LinearLayout parent, int size, int color, int lines) {
-        TextView t = a.label("", size);
-        t.setTextColor(color);
-        t.setGravity(Gravity.START);
-        t.setMaxLines(lines);
-        t.setEllipsize(TextUtils.TruncateAt.END);
-        t.setPadding(0, a.dp(2), 0, a.dp(2));
-        parent.addView(t, new LinearLayout.LayoutParams(-1, -2));
-        return t;
-    }
-
 }

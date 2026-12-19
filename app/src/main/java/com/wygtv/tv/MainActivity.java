@@ -5,7 +5,7 @@ import android.app.*;import android.os.*;import android.content.*;import android
 public class MainActivity extends Activity {
  int BG, PANEL, BRASS; /* set from the chosen Theme in applyTheme() */ LinearLayout root,body,side,detail; TextView status; String mode="home", category="", name=""; JSONArray categories=new JSONArray(),items=new JSONArray(); int screenGeneration=0, listGeneration=0; Runnable playerReturn; ExoPlayer player; Recovery recovery; Subtitles subs; android.content.SharedPreferences prefs; int sideFixed=2;
  TvGuide tvGuide;
- // Movie / series details screen (Details.java): which section it belongs to, and where Back goes.
+ // Movie / series page (Details.java): which section it belongs to, and where Back goes.
  String detailsType="vod"; Runnable detailsBack, episodesBack;
  // Series watch progress (Watch.java): the episode about to play {series, episode, season, number}, and the one playing.
  String[] pendingWatch, watching;
